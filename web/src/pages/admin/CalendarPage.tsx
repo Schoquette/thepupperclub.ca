@@ -730,7 +730,10 @@ export default function AdminCalendarPage() {
     if (editForm.assigned_to !== undefined) {
       payload.assigned_to = editForm.assigned_to || null;
     }
-    const isRecurring = !!(editForm.recurrence_rule || editForm.recurrence_parent_id);
+    // A retroactive fix to a completed visit only ever applies to that one
+    // visit -- skip the series scope prompt so it can't spill onto others.
+    const isRecurring = editForm.status !== 'completed'
+      && !!(editForm.recurrence_rule || editForm.recurrence_parent_id);
     setEditing(false);
     if (isRecurring) {
       // Ask scope first, then notify
@@ -1255,7 +1258,9 @@ export default function AdminCalendarPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {selected.status !== 'completed' && selected.status !== 'cancelled' && (
+                {/* Completed appointments stay editable so a past visit can be
+                    corrected retroactively (e.g. a 60-min walk that ran 30). */}
+                {selected.status !== 'cancelled' && (
                   <button
                     onClick={() => {
                       // Format scheduled_time to YYYY-MM-DDTHH:mm for the form
@@ -1279,6 +1284,7 @@ export default function AdminCalendarPage() {
                         recurrence_rule: selected.recurrence_rule,
                         recurrence_parent_id: selected.recurrence_parent_id,
                         group_hike_id: selected.group_hike_id,
+                        status: selected.status,
                       });
                       setEditing(true);
                       setEditError('');
