@@ -2997,7 +2997,7 @@ function EditAppointmentForm({ editForm, setEditForm, editError, teamMembers, ap
           <input
             type="date"
             className="input"
-            min={format(nowPacific(), 'yyyy-MM-dd')}
+            min={editForm.status === 'completed' ? undefined : format(nowPacific(), 'yyyy-MM-dd')}
             value={dateStr}
             onChange={e => {
               const newDate = e.target.value;
@@ -3130,7 +3130,7 @@ function EditAppointmentForm({ editForm, setEditForm, editError, teamMembers, ap
         <Button variant="outline" onClick={onCancel}>Cancel</Button>
         <Button
           loading={isPending}
-          disabled={editForm.dog_ids.length === 0 || !editForm.scheduled_time || !editForm.duration_minutes || isBefore(new Date(editForm.scheduled_time), nowPacific())}
+          disabled={editForm.dog_ids.length === 0 || !editForm.scheduled_time || !editForm.duration_minutes || (editForm.status !== 'completed' && isBefore(new Date(editForm.scheduled_time), nowPacific()))}
           onClick={onSave}
         >
           Save Changes
