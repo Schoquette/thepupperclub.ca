@@ -782,6 +782,20 @@ h4 { font-family: var(--font-body); font-size: 1.1rem; font-weight: 700; letter-
    Responsive
    ============================================ */
 
+/* The full desktop nav (7 items + Client Login) needs ~1200px; below that
+   it squeezes the logo and Client Login off-screen, so switch to the
+   burger menu here rather than at the 768px phone breakpoint. */
+@media (max-width: 1199px) {
+  .header-nav,
+  .header-cta {
+    display: none;
+  }
+
+  .burger {
+    display: block;
+  }
+}
+
 @media (max-width: 1024px) {
   .ethos-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -792,15 +806,6 @@ h4 { font-family: var(--font-body); font-size: 1.1rem; font-weight: 700; letter-
 @media (max-width: 768px) {
   :root {
     --gutter: 6vw;
-  }
-
-  .header-nav,
-  .header-cta {
-    display: none;
-  }
-
-  .burger {
-    display: block;
   }
 
   .header-logo img {
