@@ -199,6 +199,17 @@
       </table>
     </div>
 
+    {{-- Discounts are pulled out of the line rows and shown as negative
+         lines in the totals: discounted rows show their full (pre-discount)
+         price, negative "Apply Discount" lines move down to the totals, and
+         Subtotal is the pre-discount sum so the totals column adds up. --}}
+    @php
+      $chargeItems = $invoice->lineItems->filter(fn ($li) => (float) $li->total >= 0 && (float) $li->unit_price >= 0)->values();
+      $creditItems = $invoice->lineItems->reject(fn ($li) => (float) $li->total >= 0 && (float) $li->unit_price >= 0)->values();
+      $grossOf = fn ($li) => round((float) $li->quantity * (float) $li->unit_price, 2);
+      $lineDiscounts = round($chargeItems->sum(fn ($li) => max(0, $grossOf($li) - (float) $li->total)), 2);
+    @endphp
+
     {{-- Line items --}}
     <table class="items-table">
       <thead>
@@ -211,7 +222,7 @@
         </tr>
       </thead>
       <tbody>
-        @foreach($invoice->lineItems as $i => $item)
+        @foreach($chargeItems as $i => $item)
         <tr class="{{ $i % 2 === 1 ? 'alt' : '' }}">
           <td>
             {{ $item->description }}
@@ -225,7 +236,7 @@
           <td class="td-muted">{{ $item->service_date?->format('M j, Y') ?? '—' }}</td>
           <td class="td-muted" style="text-align:center">{{ rtrim(rtrim(number_format((float)$item->quantity, 2, '.', ''), '0'), '.') }}</td>
           <td class="td-muted" style="text-align:right">${{ number_format($item->unit_price, 2) }}</td>
-          <td class="td-bold" style="text-align:right">${{ number_format($item->total, 2) }}</td>
+          <td class="td-bold" style="text-align:right">${{ number_format(max($grossOf($item), (float) $item->total), 2) }}</td>
         </tr>
         @endforeach
       </tbody>
@@ -233,8 +244,9 @@
 
     {{-- Totals --}}
     @php
-      $displaySubtotal = $invoice->subtotal > 0 ? $invoice->subtotal : $invoice->lineItems->sum('total');
-      $displayGst = $invoice->gst !== null ? $invoice->gst : round($displaySubtotal * 0.05, 2);
+      $netSubtotal = $invoice->subtotal > 0 ? $invoice->subtotal : $invoice->lineItems->sum('total');
+      $displayGst = $invoice->gst !== null ? $invoice->gst : round($netSubtotal * 0.05, 2);
+      $displaySubtotal = round($chargeItems->sum(fn ($li) => max($grossOf($li), (float) $li->total)), 2);
     @endphp
     <div class="totals">
       <table>
@@ -242,6 +254,18 @@
           <td class="t-label">Subtotal</td>
           <td class="t-amount">${{ number_format($displaySubtotal, 2) }}</td>
         </tr>
+        @if($lineDiscounts > 0)
+        <tr>
+          <td class="t-label">Discounts</td>
+          <td class="t-amount">&minus;${{ number_format($lineDiscounts, 2) }}</td>
+        </tr>
+        @endif
+        @foreach($creditItems as $credit)
+        <tr>
+          <td class="t-label">{{ $credit->description ?: 'Discount' }}</td>
+          <td class="t-amount">&minus;${{ number_format(abs((float) $credit->total), 2) }}</td>
+        </tr>
+        @endforeach
         @if($displayGst > 0)
         <tr>
           <td class="t-label">GST (5%)</td>

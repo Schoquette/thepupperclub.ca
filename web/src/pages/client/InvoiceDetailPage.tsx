@@ -121,6 +121,19 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
   );
 }
 
+
+/** Separates discounts from the invoice rows so they can be shown as
+ *  negative lines in the totals (see the PDF template for the same logic). */
+function splitDiscounts(items: any[]) {
+  const isCharge = (li: any) => Number(li.total) >= 0 && Number(li.unit_price) >= 0;
+  const gross = (li: any) => Math.max(Math.round(Number(li.quantity) * Number(li.unit_price) * 100) / 100, Number(li.total));
+  const chargeItems = items.filter(isCharge).map(li => ({ ...li, _gross: gross(li) }));
+  const creditItems = items.filter(li => !isCharge(li));
+  const lineDiscounts = Math.round(chargeItems.reduce((s, li) => s + (li._gross - Number(li.total)), 0) * 100) / 100;
+  const grossSubtotal = Math.round(chargeItems.reduce((s, li) => s + li._gross, 0) * 100) / 100;
+  return { chargeItems, creditItems, lineDiscounts, grossSubtotal };
+}
+
 export default function ClientInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -181,8 +194,13 @@ export default function ClientInvoiceDetailPage() {
   const isVoid = invoice.status === 'void';
   const isDue = ['sent', 'overdue'].includes(invoice.status);
 
-  const displaySubtotal = Number(invoice.subtotal) || (invoice.line_items ?? []).reduce((s: number, li: any) => s + Number(li.total), 0);
-  const displayGst = invoice.gst != null ? Number(invoice.gst) : Math.round(displaySubtotal * 0.05 * 100) / 100;
+  const netSubtotal = Number(invoice.subtotal) || (invoice.line_items ?? []).reduce((s: number, li: any) => s + Number(li.total), 0);
+  const displayGst = invoice.gst != null ? Number(invoice.gst) : Math.round(netSubtotal * 0.05 * 100) / 100;
+  // Discounts are shown as negative lines in the totals rather than baked
+  // into the rows: discounted rows show their full price, negative
+  // "Apply Discount" lines move down to the totals, and Subtotal is the
+  // pre-discount sum so the totals column adds up.
+  const { chargeItems, creditItems, lineDiscounts, grossSubtotal } = splitDiscounts(invoice.line_items ?? []);
 
   const billingPeriodStr = invoice.billing_period_start && invoice.billing_period_end
     ? `${fmtDate(invoice.billing_period_start, 'MMMM d, yyyy')} - ${fmtDate(invoice.billing_period_end, 'MMMM d, yyyy')}`
@@ -298,16 +316,21 @@ export default function ClientInvoiceDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {invoice.line_items?.map((item: any, idx: number) => (
+                {chargeItems.map((item: any, idx: number) => (
                   <tr key={item.id} className={`border-b border-cream ${idx % 2 === 1 ? 'bg-cream/30' : ''}`}>
                     <td className="py-2.5 px-3 text-espresso">
                       {item.description}
                       {item.gst_exempt && <span className="ml-2 text-xs text-taupe border border-taupe/40 rounded px-1 py-0.5">No GST</span>}
+                      {item.discount_type && item.discount_type !== 'none' && Number(item.discount_value) > 0 && (
+                        <span className="ml-2 text-xs text-taupe border border-taupe/40 rounded px-1 py-0.5">
+                          {item.discount_type === 'percent' ? `${Number(item.discount_value)}% off` : `$${formatMoney(item.discount_value)} off`}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-taupe">{fmtDate(item.service_date, 'MMM d, yyyy')}</td>
                     <td className="py-2.5 px-3 text-center text-taupe">{Number(item.quantity)}</td>
                     <td className="py-2.5 px-3 text-right text-taupe">${formatMoney(item.unit_price)}</td>
-                    <td className="py-2.5 px-3 text-right font-medium text-espresso">${formatMoney(item.total)}</td>
+                    <td className="py-2.5 px-3 text-right font-medium text-espresso">${formatMoney(item._gross)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -317,14 +340,16 @@ export default function ClientInvoiceDetailPage() {
           {/* Totals */}
           <div className="ml-auto w-full sm:w-72 space-y-2 text-sm">
             {[
-              { label: 'Subtotal', value: displaySubtotal },
+              { label: 'Subtotal', value: grossSubtotal },
+              lineDiscounts > 0 && { label: 'Discounts', value: -lineDiscounts },
+              ...creditItems.map((c: any, i: number) => ({ label: c.description || 'Discount', value: -Math.abs(Number(c.total)), key: `credit-${c.id ?? i}` })),
               displayGst > 0 && { label: 'GST (5%)', value: displayGst },
               Number(invoice.credit_card_surcharge) > 0 && { label: `CC Surcharge (${Math.round(Number(invoice.cc_surcharge_rate ?? 0.02) * 1000) / 10}%)`, value: invoice.credit_card_surcharge },
               Number(invoice.tip) > 0 && { label: 'Tip', value: invoice.tip },
             ].filter(Boolean).map((row: any) => (
-              <div key={row.label} className="flex justify-between py-0.5">
+              <div key={row.key ?? row.label} className="flex justify-between py-0.5">
                 <span className="text-taupe">{row.label}</span>
-                <span className="text-espresso">${formatMoney(row.value)}</span>
+                <span className="text-espresso">{Number(row.value) < 0 ? `−$${formatMoney(Math.abs(Number(row.value)))}` : `$${formatMoney(row.value)}`}</span>
               </div>
             ))}
             <div className={`flex justify-between pt-3 mt-1 border-t-2 border-gold font-bold text-base ${isVoid ? 'line-through text-taupe' : 'text-espresso'}`}>
@@ -398,7 +423,7 @@ export default function ClientInvoiceDetailPage() {
             <p className="text-sm text-taupe text-center">Show Sophie some love!</p>
             <div className="grid grid-cols-4 gap-2">
               {[10, 15, 20].map(pct => {
-                const sub = Number(invoice.subtotal) || displaySubtotal;
+                const sub = Number(invoice.subtotal) || netSubtotal;
                 const amt = Math.round(sub * pct / 100 * 100) / 100;
                 return (
                   <button key={pct} onClick={() => { setTipAmount(amt); setCustomTip(''); }}

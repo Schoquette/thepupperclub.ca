@@ -23,9 +23,23 @@ const TIP_OPTIONS = [
   { label: '20%', pct: 0.20 },
 ];
 
+
+/** Separates discounts from the invoice rows so they can be shown as
+ *  negative lines in the totals (see api/resources/views/invoices/pdf.blade.php for the same logic). */
+function splitDiscounts(items: any[]) {
+  const isCharge = (li: any) => Number(li.total) >= 0 && Number(li.unit_price) >= 0;
+  const gross = (li: any) => Math.max(Math.round(Number(li.quantity) * Number(li.unit_price) * 100) / 100, Number(li.total));
+  const chargeItems = items.filter(isCharge).map(li => ({ ...li, _gross: gross(li) }));
+  const creditItems = items.filter(li => !isCharge(li));
+  const lineDiscounts = Math.round(chargeItems.reduce((s, li) => s + (li._gross - Number(li.total)), 0) * 100) / 100;
+  const grossSubtotal = Math.round(chargeItems.reduce((s, li) => s + li._gross, 0) * 100) / 100;
+  return { chargeItems, creditItems, lineDiscounts, grossSubtotal };
+}
+
 export default function ClientInvoicesScreen() {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<any>(null);
+  const breakdown = splitDiscounts(selected?.line_items ?? []);
   const [tipModal, setTipModal] = useState<any>(null);
   const [tipAmount, setTipAmount] = useState(0);
 
@@ -133,7 +147,7 @@ export default function ClientInvoicesScreen() {
             <Text style={md.invoiceNum}>{selected.invoice_number}</Text>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              {selected.line_items?.map((item: any) => (
+              {breakdown.chargeItems.map((item: any) => (
                 <View key={item.id} style={md.lineItem}>
                   <View style={{ flex: 1 }}>
                     <Text style={md.lineDesc}>{item.description}</Text>
@@ -141,7 +155,7 @@ export default function ClientInvoicesScreen() {
                       <Text style={md.lineQty}>{item.quantity} × ${formatMoney(item.unit_price)}</Text>
                     )}
                   </View>
-                  <Text style={md.lineAmt}>${formatMoney(item.total)}</Text>
+                  <Text style={md.lineAmt}>${formatMoney(item._gross)}</Text>
                 </View>
               ))}
 
@@ -149,8 +163,20 @@ export default function ClientInvoicesScreen() {
 
               <View style={md.totalRow}>
                 <Text style={md.totalLabel}>Subtotal</Text>
-                <Text style={md.totalVal}>${formatMoney(selected.subtotal)}</Text>
+                <Text style={md.totalVal}>${formatMoney(breakdown.grossSubtotal)}</Text>
               </View>
+              {breakdown.lineDiscounts > 0 && (
+                <View style={md.totalRow}>
+                  <Text style={md.totalLabel}>Discounts</Text>
+                  <Text style={md.totalVal}>−${formatMoney(breakdown.lineDiscounts)}</Text>
+                </View>
+              )}
+              {breakdown.creditItems.map((c: any) => (
+                <View key={`credit-${c.id}`} style={md.totalRow}>
+                  <Text style={md.totalLabel}>{c.description || 'Discount'}</Text>
+                  <Text style={md.totalVal}>−${formatMoney(Math.abs(Number(c.total)))}</Text>
+                </View>
+              ))}
               <View style={md.totalRow}>
                 <Text style={md.totalLabel}>GST (5%)</Text>
                 <Text style={md.totalVal}>${formatMoney(selected.gst)}</Text>
