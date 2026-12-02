@@ -52,6 +52,10 @@ $pages = [
     '/terms'    => 'terms.html',
     '/rescue-trips'  => 'rescue-trips.html',
     '/rescue-trips/' => 'rescue-trips.html',
+    '/pupper-club-picks'  => 'pupper-club-picks.html',
+    '/pupper-club-picks/' => 'pupper-club-picks.html',
+    '/dobieman'           => 'dobieman.html',
+    '/dobieman/'          => 'dobieman.html',
 
     // Community sub-brand. /community and /community/ are served by IIS
     // directly via the directory's index.html (community/index.html).
@@ -65,6 +69,14 @@ $pages = [
 
 if (isset($pages[$uri])) {
     readfile(__DIR__ . '/' . $pages[$uri]);
+    exit;
+}
+
+// Safety net for marketing pages added later without a map entry above:
+// a single-segment clean URL (/some-page) serves some-page.html if that
+// static file exists. app.html is the portal shell, so it's excluded.
+if (preg_match('#^/([a-z0-9-]+)/?$#', $uri, $m) && $m[1] !== 'app' && is_file(__DIR__ . '/' . $m[1] . '.html')) {
+    readfile(__DIR__ . '/' . $m[1] . '.html');
     exit;
 }
 
