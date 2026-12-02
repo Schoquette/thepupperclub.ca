@@ -250,7 +250,7 @@ export default function ClientReportCardsPage() {
 
                     {/* ── Comments ── */}
                     <div className="border-t border-cream pt-4 space-y-3">
-                      <div className="text-[10px] text-taupe uppercase tracking-wide">Comments</div>
+                      <div className="text-[10px] text-taupe uppercase tracking-wide">Reply to your walker</div>
 
                       {/* Existing comments */}
                       {comments.length > 0 && (
@@ -282,10 +282,10 @@ export default function ClientReportCardsPage() {
                       {/* New comment */}
                       <div className="flex gap-2">
                         <Textarea
-                          rows={1}
+                          rows={2}
                           value={draft}
                           onChange={(e) => setCommentDraft((p) => ({ ...p, [r.id]: e.target.value }))}
-                          placeholder="Leave a comment..."
+                          placeholder="Say thanks, share an update, or ask a question..."
                           className="flex-1"
                         />
                         <Button
@@ -302,8 +302,13 @@ export default function ClientReportCardsPage() {
                     {/* ── Change Request ── */}
                     <div className="border-t border-cream pt-4 space-y-2">
                       <div className="text-[10px] text-taupe uppercase tracking-wide">
-                        Anything you want to change moving forward?
+                        Request a change for future visits
                       </div>
+                      {!hasChangeRequest && (
+                        <p className="text-xs text-taupe">
+                          Only for changes to how future visits are done. For anything else, use the reply box above.
+                        </p>
+                      )}
 
                       {hasChangeRequest ? (
                         <div className="bg-cream/60 rounded-lg px-3 py-2">
