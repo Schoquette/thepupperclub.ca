@@ -347,8 +347,11 @@ class AppointmentController extends Controller
             'check_in_time' => now(),
         ]);
 
-        // Send arrival notification
-        app(\App\Services\VisitNotificationService::class)->sendArrival($appointment);
+        // Send arrival notification unless the walker chose a silent
+        // check-in (e.g. the client is home and doesn't need a ping).
+        if ($request->boolean('notify', true)) {
+            app(\App\Services\VisitNotificationService::class)->sendArrival($appointment);
+        }
 
         return response()->json(['data' => $appointment->fresh()]);
     }

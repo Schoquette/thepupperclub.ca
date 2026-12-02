@@ -25,14 +25,14 @@ function WalkCard({ appointment, onCompleteVisit }: { appointment: Appointment; 
   const isCheckedIn = appointment.status === 'checked_in';
   const isDone = appointment.status === 'completed';
   const homeAccess = (appointment as any).user?.home_access;
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<false | 'notify' | 'silent'>(false);
   const [error, setError] = useState('');
 
-  const handleCheckIn = async () => {
-    setLoading(true);
+  const handleCheckIn = async (notify: boolean) => {
+    setLoading(notify ? 'notify' : 'silent');
     setError('');
     try {
-      await api.post(`/admin/appointments/${appointment.id}/check-in`);
+      await api.post(`/admin/appointments/${appointment.id}/check-in`, { notify });
       qc.invalidateQueries({ queryKey: ['admin-dashboard'] });
       qc.invalidateQueries({ queryKey: ['admin-dashboard-counts'] });
     } catch (e: any) {
@@ -72,13 +72,26 @@ function WalkCard({ appointment, onCompleteVisit }: { appointment: Appointment; 
       {!isDone && (
         <div className="flex gap-2 mt-1">
           {!isCheckedIn ? (
-            <Button
-              size="sm"
-              loading={loading}
-              onClick={handleCheckIn}
-            >
-              Check In
-            </Button>
+            <>
+              <Button
+                size="sm"
+                loading={loading === 'notify'}
+                disabled={!!loading}
+                onClick={() => handleCheckIn(true)}
+              >
+                Check In
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={loading === 'silent'}
+                disabled={!!loading}
+                onClick={() => handleCheckIn(false)}
+                title="Check in without notifying the client"
+              >
+                Silently
+              </Button>
+            </>
           ) : (
             <Button
               size="sm"

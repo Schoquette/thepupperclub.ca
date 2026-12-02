@@ -460,8 +460,8 @@ export default function AdminCalendarPage() {
   const [checkInError, setCheckInError] = useState('');
   const [calSuccess, setCalSuccess] = useState('');
   const checkIn = useMutation({
-    mutationFn: (id: number) => api.post(`/admin/appointments/${id}/check-in`),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-appointments'] }); setSelected(null); setHikeRoster(null); setCheckInError(''); setCalSuccess('Checked in!'); setTimeout(() => setCalSuccess(''), 2500); },
+    mutationFn: ({ id, notify = true }: { id: number; notify?: boolean }) => api.post(`/admin/appointments/${id}/check-in`, { notify }),
+    onSuccess: (_res, vars) => { qc.invalidateQueries({ queryKey: ['admin-appointments'] }); setSelected(null); setHikeRoster(null); setCheckInError(''); setCalSuccess(vars.notify === false ? 'Checked in silently' : 'Checked in!'); setTimeout(() => setCalSuccess(''), 2500); },
     onError: (err: any) => { setCheckInError(err.response?.data?.message || 'Check-in failed.'); },
   });
 
@@ -1230,7 +1230,7 @@ export default function AdminCalendarPage() {
       )}
       <TodaysAppointments
         appointments={data ?? []}
-        onCheckIn={(id: number) => { setCheckInError(''); checkIn.mutate(id); }}
+        onCheckIn={(id: number, notify: boolean) => { setCheckInError(''); checkIn.mutate({ id, notify }); }}
         checkInPending={checkIn.isPending}
         onSelect={(appt: any) => setSelected(appt)}
       />
@@ -1368,9 +1368,14 @@ export default function AdminCalendarPage() {
                     <div className="flex gap-3">
                       {selected.status === 'scheduled' && (
                         isToday ? (
-                          <Button loading={checkIn.isPending} onClick={() => checkIn.mutate(selected.id)}>
-                            Check In
-                          </Button>
+                          <>
+                            <Button loading={checkIn.isPending && checkIn.variables?.notify !== false} disabled={checkIn.isPending} onClick={() => checkIn.mutate({ id: selected.id })}>
+                              Check In
+                            </Button>
+                            <Button variant="outline" loading={checkIn.isPending && checkIn.variables?.notify === false} disabled={checkIn.isPending} onClick={() => checkIn.mutate({ id: selected.id, notify: false })} title="Check in without notifying the client">
+                              Check In Silently
+                            </Button>
+                          </>
                         ) : (
                           <span className="text-xs text-taupe italic self-center">Check-in available on {format(apptDate, 'MMM d')}</span>
                         )
@@ -2081,13 +2086,26 @@ export default function AdminCalendarPage() {
                       <div className="flex items-center gap-2">
                         <Badge variant={statusBadge(p.status)}>{p.status.replace('_', ' ')}</Badge>
                         {p.status === 'scheduled' && isToday && (
-                          <Button
-                            size="sm"
-                            loading={checkIn.isPending}
-                            onClick={() => { setCheckInError(''); checkIn.mutate(p.id); }}
-                          >
-                            Check In
-                          </Button>
+                          <>
+                            <Button
+                              size="sm"
+                              loading={checkIn.isPending && checkIn.variables?.id === p.id && checkIn.variables?.notify !== false}
+                              disabled={checkIn.isPending}
+                              onClick={() => { setCheckInError(''); checkIn.mutate({ id: p.id }); }}
+                            >
+                              Check In
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={checkIn.isPending && checkIn.variables?.id === p.id && checkIn.variables?.notify === false}
+                              disabled={checkIn.isPending}
+                              onClick={() => { setCheckInError(''); checkIn.mutate({ id: p.id, notify: false }); }}
+                              title="Check in without notifying the client"
+                            >
+                              Silently
+                            </Button>
+                          </>
                         )}
                         {p.status === 'checked_in' && (
                           <Button
@@ -3144,7 +3162,7 @@ function EditAppointmentForm({ editForm, setEditForm, editError, teamMembers, ap
 
 function TodaysAppointments({ appointments, onCheckIn, checkInPending, onSelect }: {
   appointments: any[];
-  onCheckIn: (id: number) => void;
+  onCheckIn: (id: number, notify: boolean) => void;
   checkInPending: boolean;
   onSelect: (appt: any) => void;
 }) {
@@ -3207,13 +3225,23 @@ function TodaysAppointments({ appointments, onCheckIn, checkInPending, onSelect 
                     </a>
                   )}
                   {isScheduled && (
-                    <button
-                      onClick={() => { setCheckingInId(appt.id); onCheckIn(appt.id); }}
-                      disabled={checkInPending && checkingInId === appt.id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gold text-white hover:bg-gold/90 transition-colors disabled:opacity-50"
-                    >
-                      {checkInPending && checkingInId === appt.id ? 'Checking in…' : 'Check In'}
-                    </button>
+                    <>
+                      <button
+                        onClick={() => { setCheckingInId(appt.id); onCheckIn(appt.id, true); }}
+                        disabled={checkInPending && checkingInId === appt.id}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gold text-white hover:bg-gold/90 transition-colors disabled:opacity-50"
+                      >
+                        {checkInPending && checkingInId === appt.id ? 'Checking in…' : 'Check In'}
+                      </button>
+                      <button
+                        onClick={() => { setCheckingInId(appt.id); onCheckIn(appt.id, false); }}
+                        disabled={checkInPending && checkingInId === appt.id}
+                        title="Check in without notifying the client"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gold text-gold hover:bg-gold/10 transition-colors disabled:opacity-50"
+                      >
+                        Silently
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

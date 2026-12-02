@@ -56,7 +56,7 @@ export default function MyCalendarPage() {
   }, [completing, selected?.id]); // eslint-disable-line
 
   const checkIn = useMutation({
-    mutationFn: (id: number) => api.post(`/admin/appointments/${id}/check-in`),
+    mutationFn: ({ id, notify = true }: { id: number; notify?: boolean }) => api.post(`/admin/appointments/${id}/check-in`, { notify }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-appointments'] });
       setSelected(null); setCheckInError('');
@@ -191,9 +191,14 @@ export default function MyCalendarPage() {
 
             <div className="flex items-center justify-end gap-3 mt-4">
               {selected.status === 'scheduled' && (
-                <Button loading={checkIn.isPending} onClick={() => checkIn.mutate(selected.id)}>
-                  Check In
-                </Button>
+                <>
+                  <Button variant="outline" loading={checkIn.isPending && checkIn.variables?.notify === false} disabled={checkIn.isPending} onClick={() => checkIn.mutate({ id: selected.id, notify: false })} title="Check in without notifying the client">
+                    Check In Silently
+                  </Button>
+                  <Button loading={checkIn.isPending && checkIn.variables?.notify !== false} disabled={checkIn.isPending} onClick={() => checkIn.mutate({ id: selected.id })}>
+                    Check In
+                  </Button>
+                </>
               )}
               {selected.status === 'checked_in' && (
                 <Button onClick={() => { setCompleteError(''); setCompleting(true); }}>

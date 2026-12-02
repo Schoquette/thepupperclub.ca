@@ -21,7 +21,7 @@ function WalkCard({
   appt, onCheckIn, onComplete,
 }: {
   appt: any;
-  onCheckIn: (id: number) => void;
+  onCheckIn: (id: number, notify: boolean) => void;
   onComplete: (appt: any) => void;
 }) {
   const isCheckedIn = appt.status === 'checked_in';
@@ -47,9 +47,14 @@ function WalkCard({
       {!isCompleted && (
         <View style={wc.actions}>
           {isScheduled && (
-            <TouchableOpacity style={wc.checkInBtn} onPress={() => onCheckIn(appt.id)}>
-              <Text style={wc.checkInText}>🐾 Check In</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity style={wc.checkInBtn} onPress={() => onCheckIn(appt.id, true)}>
+                <Text style={wc.checkInText}>🐾 Check In</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={wc.silentBtn} onPress={() => onCheckIn(appt.id, false)} accessibilityLabel="Check in without notifying the client">
+                <Text style={wc.silentText}>🔕 Silently</Text>
+              </TouchableOpacity>
+            </>
           )}
           {isCheckedIn && (
             <TouchableOpacity style={wc.completeBtn} onPress={() => onComplete(appt)}>
@@ -111,7 +116,7 @@ export default function AdminDashboardScreen() {
   const invalidateKey = isTeamMember ? 'mobile-my-appointments-today' : 'mobile-admin-dashboard';
 
   const checkIn = useMutation({
-    mutationFn: (id: number) => api.post(`/admin/appointments/${id}/check-in`),
+    mutationFn: ({ id, notify }: { id: number; notify: boolean }) => api.post(`/admin/appointments/${id}/check-in`, { notify }),
     onSuccess: () => qc.invalidateQueries({ queryKey: [invalidateKey] }),
     onError: () => Alert.alert('Error', 'Could not check in. Please try again.'),
   });
@@ -215,7 +220,7 @@ export default function AdminDashboardScreen() {
             <WalkCard
               key={appt.id}
               appt={appt}
-              onCheckIn={(id) => checkIn.mutate(id)}
+              onCheckIn={(id, notify) => checkIn.mutate({ id, notify })}
               onComplete={(appt) => setCompleting(appt)}
             />
           ))
@@ -337,6 +342,8 @@ const wc = StyleSheet.create({
   actions:    { flexDirection: 'row', gap: 10, marginTop: 12 },
   checkInBtn: { flex: 1, backgroundColor: '#6492D8', borderRadius: 10, padding: 12, alignItems: 'center' },
   checkInText:{ color: '#fff', fontWeight: '700', fontSize: 13 },
+  silentBtn:  { borderWidth: 1, borderColor: '#6492D8', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
+  silentText: { color: '#6492D8', fontWeight: '700', fontSize: 13 },
   completeBtn:{ flex: 1, backgroundColor: '#22c55e', borderRadius: 10, padding: 12, alignItems: 'center' },
   completeText:{ color: '#fff', fontWeight: '700', fontSize: 13 },
   report:     { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F6F3EE', flexDirection: 'row', alignItems: 'center', gap: 12 },
