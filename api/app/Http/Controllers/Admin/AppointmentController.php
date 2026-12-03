@@ -32,7 +32,9 @@ class AppointmentController extends Controller
             ->when($hasAssignedTo && $request->assigned_to, fn($q) => $q->where('assigned_to', $request->assigned_to))
             ->when($request->status, fn($q) => $q->where('status', $request->status))
             ->when($request->group_hike_id, fn($q) => $q->where('group_hike_id', $request->group_hike_id))
-            ->when($request->without_report_card, fn($q) => $q->doesntHave('visitReport'))
+            // Report-card appointment picker: only visits that could still
+            // need a report -- a deleted (cancelled) visit never will.
+            ->when($request->without_report_card, fn($q) => $q->doesntHave('visitReport')->where('status', '!=', 'cancelled'))
             ->orderBy('scheduled_time', $request->sort === 'desc' ? 'desc' : 'asc');
 
         $perPage = max(1, min((int) ($request->per_page ?? 50), 500));
