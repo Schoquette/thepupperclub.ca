@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Pagination } from '@/components/ui/Pagination';
 import api from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -43,6 +44,7 @@ function ReportPhoto({ reportId, index }: { reportId: number; index: number }) {
 }
 
 export default function ClientReportCardsPage() {
+  const [page, setPage] = useState(1);
   const qc = useQueryClient();
   const { user } = useAuth();
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -51,8 +53,9 @@ export default function ClientReportCardsPage() {
   const [successMsg, setSuccessMsg] = useState<Record<number, string>>({});
 
   const { data, isLoading } = useQuery({
-    queryKey: ['client-report-cards'],
-    queryFn: () => api.get('/client/report-cards').then((r) => r.data),
+    queryKey: ['client-report-cards', page],
+    queryFn: () => api.get('/client/report-cards', { params: { page } }).then((r) => r.data),
+    placeholderData: keepPreviousData,
   });
 
   const [errorMsg, setErrorMsg] = useState<Record<number, string>>({});
@@ -353,6 +356,8 @@ export default function ClientReportCardsPage() {
           })}
         </div>
       )}
+
+      <Pagination meta={data} page={page} onPageChange={setPage} />
     </div>
   );
 }

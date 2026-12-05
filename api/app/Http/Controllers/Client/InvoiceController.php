@@ -21,9 +21,13 @@ class InvoiceController extends Controller
         $invoices = $request->user()
             ->invoices()
             ->whereIn('status', ['sent', 'overdue', 'paid'])
+            // status=due → unpaid (all of them, never paged out of view);
+            // status=past → paid, paged.
+            ->when($request->status === 'due', fn($q) => $q->whereIn('status', ['sent', 'overdue']))
+            ->when($request->status === 'past', fn($q) => $q->where('status', 'paid'))
             ->with('lineItems')
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate($request->status === 'due' ? 500 : 20);
 
         return response()->json($invoices);
     }

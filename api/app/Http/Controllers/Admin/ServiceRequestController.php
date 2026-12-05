@@ -27,9 +27,12 @@ class ServiceRequestController extends Controller
         $requests = ServiceRequest::with(['user.clientProfile', 'dogs'])
             ->orderByRaw("FIELD(status, 'pending', 'counter_offered', 'approved', 'declined')")
             ->orderBy('preferred_date')
-            ->paginate(20);
+            ->get();
 
-        return response()->json($requests);
+        // Returned in full (not paged): the admin page filters, sorts and
+        // builds its client dropdown in the browser, so a page-1-only list
+        // silently hid older requests from all of those.
+        return response()->json(['data' => $requests]);
     }
 
     /**

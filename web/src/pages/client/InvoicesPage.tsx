@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Pagination } from '@/components/ui/Pagination';
 import { Link } from 'react-router-dom';
 import api from '@/lib/api';
 import { formatMoney } from '@/lib/money';
@@ -126,9 +127,17 @@ export default function ClientInvoicesPage() {
     queryFn: () => api.get('/client/profile').then(r => r.data.data),
   });
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['client-invoices'],
-    queryFn: () => api.get('/client/invoices').then(r => r.data.data),
+  // Due invoices are always loaded in full so an unpaid one can never be
+  // hidden on a later page; only past invoices are paged.
+  const { data: dueData, isLoading } = useQuery({
+    queryKey: ['client-invoices', 'due'],
+    queryFn: () => api.get('/client/invoices', { params: { status: 'due' } }).then(r => r.data.data),
+  });
+  const [pastPage, setPastPage] = useState(1);
+  const { data: pastResp, isLoading: pastLoading } = useQuery({
+    queryKey: ['client-invoices', 'past', pastPage],
+    queryFn: () => api.get('/client/invoices', { params: { status: 'past', page: pastPage } }).then(r => r.data),
+    placeholderData: keepPreviousData,
   });
 
   const [tipError, setTipError] = useState('');
@@ -147,11 +156,11 @@ export default function ClientInvoicesPage() {
     },
   });
 
-  if (isLoading || profileLoading) return <PageLoader />;
+  if (isLoading || pastLoading || profileLoading) return <PageLoader />;
 
   const cp = profile?.client_profile;
-  const dueInvoices = data?.filter((i: any) => ['sent', 'overdue'].includes(i.status)) ?? [];
-  const pastInvoices = data?.filter((i: any) => !['sent', 'overdue'].includes(i.status)) ?? [];
+  const dueInvoices: any[] = dueData ?? [];
+  const pastInvoices: any[] = pastResp?.data ?? [];
 
   return (
     <div className="space-y-6">
@@ -283,10 +292,11 @@ export default function ClientInvoicesPage() {
               </Card>
             ))}
           </div>
+          <Pagination meta={pastResp} page={pastPage} onPageChange={setPastPage} className="mt-4" />
         </div>
       )}
 
-      {data?.length === 0 && (
+      {dueInvoices.length === 0 && (pastResp?.total ?? 0) === 0 && (
         <Card>
           <p className="text-center py-8 text-taupe">No invoices yet.</p>
         </Card>

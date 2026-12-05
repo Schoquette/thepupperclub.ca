@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Pagination } from '@/components/ui/Pagination';
 import { Link } from 'react-router-dom';
 import api from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,6 +14,7 @@ export default function AdminReportCardsPage() {
   const isTeamMember = user?.role === 'team_member';
   const [statusFilter, setStatusFilter] = useState<'all' | 'sent' | 'draft'>('all');
   const [clientFilter, setClientFilter] = useState('');
+  const [page, setPage] = useState(1);
   const qc = useQueryClient();
 
   const dismissDue = useMutation({
@@ -22,13 +24,20 @@ export default function AdminReportCardsPage() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-report-cards', statusFilter],
+    queryKey: ['admin-report-cards', statusFilter, clientFilter, page],
     queryFn: () =>
       api
         .get('/admin/report-cards', {
-          params: statusFilter !== 'all' ? { status: statusFilter } : {},
+          params: {
+            ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+            // Client filter runs server-side so it covers every page, not
+            // just the one loaded.
+            ...(clientFilter ? { user_id: clientFilter } : {}),
+            page,
+          },
         })
         .then((r) => r.data),
+    placeholderData: keepPreviousData,
   });
 
   const { data: dueData } = useQuery({
@@ -52,10 +61,7 @@ export default function AdminReportCardsPage() {
   }, [dueAppointments, clientFilter]);
 
   // Filter report cards by client
-  const filteredReports = useMemo(() => {
-    if (!clientFilter) return reports;
-    return reports.filter((r: any) => String(r.user_id) === clientFilter);
-  }, [reports, clientFilter]);
+  const filteredReports = reports;
 
   // Group report cards by date
   const groupedReports = useMemo(() => {
@@ -94,7 +100,7 @@ export default function AdminReportCardsPage() {
           {(['all', 'sent', 'draft'] as const).map((f) => (
             <button
               key={f}
-              onClick={() => setStatusFilter(f)}
+              onClick={() => { setStatusFilter(f); setPage(1); }}
               className={`px-3 py-1.5 rounded-full text-sm font-medium capitalize transition-colors ${
                 statusFilter === f
                   ? 'bg-espresso text-cream'
@@ -110,7 +116,7 @@ export default function AdminReportCardsPage() {
           <select
             className="input text-sm"
             value={clientFilter}
-            onChange={(e) => setClientFilter(e.target.value)}
+            onChange={(e) => { setClientFilter(e.target.value); setPage(1); }}
           >
             <option value="">All Clients</option>
             {(clientsData ?? []).map((c: any) => (
@@ -235,6 +241,8 @@ export default function AdminReportCardsPage() {
           ))}
         </div>
       )}
+
+      <Pagination meta={data} page={page} onPageChange={setPage} />
     </div>
   );
 }

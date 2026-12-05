@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge, statusBadge } from '@/components/ui/Badge';
 import { PageLoader } from '@/components/ui/LoadingSpinner';
 import { format } from 'date-fns';
+import { Pagination } from '@/components/ui/Pagination';
 
 export default function AdminInvoicesPage() {
   const navigate = useNavigate();
@@ -56,7 +57,6 @@ export default function AdminInvoicesPage() {
     }).then(r => r.data),
     placeholderData: keepPreviousData,
   });
-  const lastPage: number = data?.last_page ?? 1;
 
   const hasActiveFilters = !!(clientFilter || monthFilter);
   const monthLabel = monthFilter
@@ -232,22 +232,7 @@ export default function AdminInvoicesPage() {
           {!data?.data?.length && (
             <div className="text-center py-12 text-taupe">No invoices found.</div>
           )}
-          {lastPage > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-cream text-sm">
-              <span className="text-taupe">
-                Showing {data?.from}–{data?.to} of {data?.total}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                  ← Previous
-                </Button>
-                <span className="text-espresso px-2">Page {page} of {lastPage}</span>
-                <Button size="sm" variant="outline" disabled={page >= lastPage} onClick={() => setPage(p => Math.min(lastPage, p + 1))}>
-                  Next →
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination meta={data} page={page} onPageChange={setPage} className="px-6 py-4 border-t border-cream" />
         </Card>
       )}
     </div>
