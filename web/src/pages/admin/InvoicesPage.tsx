@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '@/lib/api';
 import { formatMoney } from '@/lib/money';
@@ -15,6 +15,11 @@ export default function AdminInvoicesPage() {
   const [filter, setFilter] = useState('');
   const [clientFilter, setClientFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
+  const [page, setPage] = useState(1);
+  // Any filter change starts back at page 1 (the old page may not exist).
+  const [prevFilters, setPrevFilters] = useState('');
+  const filterKey = `${filter}|${clientFilter}|${monthFilter}`;
+  if (filterKey !== prevFilters) { setPrevFilters(filterKey); if (page !== 1) setPage(1); }
 
   const { data: dashboard } = useQuery({
     queryKey: ['invoices-dashboard', filter, clientFilter, monthFilter],
@@ -40,15 +45,18 @@ export default function AdminInvoicesPage() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin-invoices', filter, clientFilter, monthFilter],
+    queryKey: ['admin-invoices', filter, clientFilter, monthFilter, page],
     queryFn: () => api.get('/admin/invoices', {
       params: {
         status: filter || undefined,
         user_id: clientFilter || undefined,
         month: monthFilter || undefined,
+        page,
       },
     }).then(r => r.data),
+    placeholderData: keepPreviousData,
   });
+  const lastPage: number = data?.last_page ?? 1;
 
   const hasActiveFilters = !!(clientFilter || monthFilter);
   const monthLabel = monthFilter
@@ -223,6 +231,22 @@ export default function AdminInvoicesPage() {
           </div>
           {!data?.data?.length && (
             <div className="text-center py-12 text-taupe">No invoices found.</div>
+          )}
+          {lastPage > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-cream text-sm">
+              <span className="text-taupe">
+                Showing {data?.from}–{data?.to} of {data?.total}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
+                  ← Previous
+                </Button>
+                <span className="text-espresso px-2">Page {page} of {lastPage}</span>
+                <Button size="sm" variant="outline" disabled={page >= lastPage} onClick={() => setPage(p => Math.min(lastPage, p + 1))}>
+                  Next →
+                </Button>
+              </div>
+            </div>
           )}
         </Card>
       )}
