@@ -186,6 +186,7 @@ class ConversationController extends Controller
                     $user->email,
                     type: 'messages',
                     inlineImages: $inlineImages,
+                    copyOwner: false,
                 );
             }
         }
@@ -259,6 +260,7 @@ class ConversationController extends Controller
                     $user->email,
                     type: 'messages',
                     inlineImages: $inlineImages,
+                    copyOwner: false,
                 );
             }
         }

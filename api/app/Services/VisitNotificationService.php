@@ -35,7 +35,8 @@ class VisitNotificationService
             $user,
             "Your walker has arrived! 🐾",
             "Your walk is starting now.",
-            type: 'visit_checkin'
+            type: 'visit_checkin',
+            copyOwner: false
         );
     }
 
@@ -65,7 +66,8 @@ class VisitNotificationService
             $user,
             "{$dogNames} — walk complete! 🐾",
             $body,
-            type: 'visit_checkin'
+            type: 'visit_checkin',
+            copyOwner: false
         );
     }
 
@@ -97,7 +99,8 @@ class VisitNotificationService
             $user,
             "Walk complete! 🐕",
             "Your visit report is ready.",
-            type: 'visit_reports'
+            type: 'visit_reports',
+            copyOwner: false
         );
     }
 

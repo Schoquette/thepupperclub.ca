@@ -13,14 +13,12 @@ use Symfony\Component\Mime\Part\DataPart;
 
 class ReportCardService
 {
-    private const ADMIN_EMAIL = 'sophie@thepupperclub.ca';
-    private const ADMIN_NAME  = 'Sophie @ The Pupper Club';
 
     /**
      * Send a report card to the client:
      *  1. Creates a visit_report message in the conversation thread
      *  2. Sends an HTML email to the client (+ secondary contact if opted in)
-     *     Admin is always BCC'd for confirmation.
+     *     The owner is not copied (opted out of ResendTransport's owner copy).
      */
     public function send(VisitReport $report): void
     {
@@ -192,16 +190,17 @@ class ReportCardService
             'portalUrl'     => $portalUrl,
         ])->render();
 
-        // ── Primary email (client + admin BCC) ────────────────────────────────
+        // ── Primary email (client only -- owner no longer copied) ─────────────
         Mail::send([], [], function ($mail) use (
             $client, $subject, $html, $replyAddr,
             $photoPaths, $photoCids, $dogPhotoCid, $firstDog
         ) {
             $mail->to($client->email, $client->name)
-                 ->bcc(self::ADMIN_EMAIL, self::ADMIN_NAME)
                  ->subject($subject)
                  ->replyTo($replyAddr)
                  ->html($html);
+            $mail->getSymfonyMessage()->getHeaders()
+                 ->addTextHeader(\App\Mail\ResendTransport::NO_OWNER_COPY_HEADER, '1');
 
             $this->attachLogo($mail->getSymfonyMessage());
             $this->embedPhotos($mail->getSymfonyMessage(), $photoPaths, $photoCids);

@@ -21,6 +21,12 @@ class ResendTransport extends AbstractTransport
      *  outbound mail passes through. */
     private const OWNER_EMAIL = 'sophie@thepupperclub.ca';
 
+    /** Header a sender sets to opt one email out of the owner copy (routine
+     *  client notifications the owner doesn't need: check-in, walk complete,
+     *  report cards, admin->client messages). Never forwarded to Resend --
+     *  the payload below is built field by field. */
+    public const NO_OWNER_COPY_HEADER = 'X-TPC-No-Owner-Copy';
+
     public function __construct(
         private string $apiKey,
     ) {
@@ -62,7 +68,8 @@ class ResendTransport extends AbstractTransport
         // from the caller, so this can never be missed by a new email type
         // that forgets to opt in.
         $firstTo = $email->getTo()[0] ?? null;
-        if ($firstTo) {
+        $ownerOptOut = $email->getHeaders()->has(self::NO_OWNER_COPY_HEADER);
+        if ($firstTo && !$ownerOptOut) {
             $recipient = User::where('email', $firstTo->getAddress())->first();
             if ($recipient && $recipient->role === 'client' && !in_array(self::OWNER_EMAIL, $bccAddresses, true)) {
                 $bccAddresses[] = self::OWNER_EMAIL;

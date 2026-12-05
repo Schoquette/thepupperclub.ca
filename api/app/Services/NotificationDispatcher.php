@@ -27,7 +27,7 @@ class NotificationDispatcher
      *                            the email itself is the point, not an optional extra —
      *                            push/SMS stay preference-gated as before.
      */
-    public function notify(User $user, string $title, string $body, ?string $htmlBody = null, array $data = [], ?string $replyTo = null, ?string $type = null, array $inlineImages = [], array $fileAttachments = [], ?string $bcc = null, bool $forceEmail = false): void
+    public function notify(User $user, string $title, string $body, ?string $htmlBody = null, array $data = [], ?string $replyTo = null, ?string $type = null, array $inlineImages = [], array $fileAttachments = [], ?string $bcc = null, bool $forceEmail = false, bool $copyOwner = true): void
     {
         // Check if client has opted out of this notification type
         if ($type && $user->role === 'client' && $user->clientProfile) {
@@ -46,7 +46,7 @@ class NotificationDispatcher
 
         // Email
         if (($prefs['notify_email'] || $forceEmail) && $user->email) {
-            $this->sendEmail($user, $title, $htmlBody ?? nl2br(e($body)), $replyTo, $inlineImages, $fileAttachments, $bcc);
+            $this->sendEmail($user, $title, $htmlBody ?? nl2br(e($body)), $replyTo, $inlineImages, $fileAttachments, $bcc, $copyOwner);
         }
 
         // SMS (one-way — log in to respond)
@@ -114,11 +114,11 @@ class NotificationDispatcher
     /**
      * Send a branded email notification.
      */
-    private function sendEmail(User $user, string $title, string $htmlContent, ?string $replyTo = null, array $inlineImages = [], array $fileAttachments = [], ?string $bcc = null): void
+    private function sendEmail(User $user, string $title, string $htmlContent, ?string $replyTo = null, array $inlineImages = [], array $fileAttachments = [], ?string $bcc = null, bool $copyOwner = true): void
     {
         try {
             $logoPath = public_path('images/logo-cream-stacked.png');
-            Mail::send([], [], function ($message) use ($user, $title, $htmlContent, $replyTo, $logoPath, $inlineImages, $fileAttachments, $bcc) {
+            Mail::send([], [], function ($message) use ($user, $title, $htmlContent, $replyTo, $logoPath, $inlineImages, $fileAttachments, $bcc, $copyOwner) {
                 // Check for custom general_notification template
                 $customHtml = \App\Http\Controllers\Admin\NotificationController::renderSystemTemplate(
                     'general_notification',
@@ -135,6 +135,11 @@ class NotificationDispatcher
 
                 if ($bcc) {
                     $message->bcc($bcc);
+                }
+
+                if (!$copyOwner) {
+                    $message->getSymfonyMessage()->getHeaders()
+                        ->addTextHeader(\App\Mail\ResendTransport::NO_OWNER_COPY_HEADER, '1');
                 }
 
                 $symfony = $message->getSymfonyMessage();
