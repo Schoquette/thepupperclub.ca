@@ -1765,3 +1765,9 @@
     padding: 1.5rem;
   }
 }
+
+/* Collections: three across, leftover row centred (3 + 2). */
+.picks-grid--three {
+  max-width: 800px;
+  margin: 0 auto;
+}
