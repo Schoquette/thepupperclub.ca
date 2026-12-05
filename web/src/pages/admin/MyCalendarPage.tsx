@@ -65,8 +65,8 @@ export default function MyCalendarPage() {
   });
 
   const complete = useMutation({
-    mutationFn: (id: number) => {
-      const payload: Record<string, any> = {};
+    mutationFn: ({ id, notify = true }: { id: number; notify?: boolean }) => {
+      const payload: Record<string, any> = { notify };
       if (reportForm.distance_km) payload.distance_km = reportForm.distance_km;
       if (reportForm.notes) payload.notes = reportForm.notes;
       return api.post(`/admin/appointments/${id}/complete`, payload);
@@ -258,7 +258,10 @@ export default function MyCalendarPage() {
               </Button>
               <div className="flex gap-3">
                 <Button variant="outline" onClick={() => setCompleting(false)}>Cancel</Button>
-                <Button loading={complete.isPending} onClick={() => complete.mutate(selected.id)}>
+                <Button variant="outline" loading={complete.isPending && complete.variables?.notify === false} disabled={complete.isPending} onClick={() => complete.mutate({ id: selected.id, notify: false })} title="Complete without notifying the client">
+                  Complete Silently
+                </Button>
+                <Button loading={complete.isPending && complete.variables?.notify !== false} disabled={complete.isPending} onClick={() => complete.mutate({ id: selected.id })}>
                   Complete Visit
                 </Button>
               </div>

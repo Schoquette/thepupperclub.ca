@@ -34,8 +34,8 @@ export function CompleteVisitModal({ appointmentId, open, onClose, onCompleted }
   }, [open, appointmentId]);
 
   const complete = useMutation({
-    mutationFn: async () => {
-      const payload: Record<string, any> = {};
+    mutationFn: async (notify: boolean = true) => {
+      const payload: Record<string, any> = { notify };
       if (reportForm.distance_km) payload.distance_km = reportForm.distance_km;
       if (reportForm.notes) payload.notes = reportForm.notes;
       return api.post(`/admin/appointments/${appointmentId}/complete`, payload);
@@ -82,8 +82,18 @@ export function CompleteVisitModal({ appointmentId, open, onClose, onCompleted }
             <div className="flex gap-3">
               <Button variant="outline" onClick={onClose}>Cancel</Button>
               <Button
-                loading={complete.isPending}
-                onClick={() => complete.mutate()}
+                variant="outline"
+                loading={complete.isPending && complete.variables === false}
+                disabled={complete.isPending}
+                onClick={() => complete.mutate(false)}
+                title="Complete without notifying the client"
+              >
+                Complete Silently
+              </Button>
+              <Button
+                loading={complete.isPending && complete.variables !== false}
+                disabled={complete.isPending}
+                onClick={() => complete.mutate(true)}
               >
                 Complete Visit
               </Button>

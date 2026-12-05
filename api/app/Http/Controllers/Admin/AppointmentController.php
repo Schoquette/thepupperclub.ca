@@ -377,6 +377,10 @@ class AppointmentController extends Controller
             'photos.*'     => 'file|image|max:10240',
         ]);
 
+        // notify=false completes silently (no "walk complete" message/email),
+        // mirroring the silent check-in option.
+        $notify = $request->boolean('notify', true);
+
         $appointment->update([
             'status'         => 'completed',
             'check_out_time' => now(),
@@ -384,7 +388,7 @@ class AppointmentController extends Controller
 
         // Let the client know their dog is home before the full report card
         // (built and sent separately, often later the same day) goes out.
-        try {
+        if ($notify) try {
             app(\App\Services\VisitNotificationService::class)->sendCheckoutComplete($appointment->fresh('dogs'));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Checkout-complete notification failed', ['error' => $e->getMessage()]);

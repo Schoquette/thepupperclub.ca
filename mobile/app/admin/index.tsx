@@ -122,15 +122,15 @@ export default function AdminDashboardScreen() {
   });
 
   const complete = useMutation({
-    mutationFn: (id: number) => api.post(`/admin/appointments/${id}/complete`, {
-      mood, eliminated, ate_well: ateWell, drank_water: drankWater,
+    mutationFn: ({ id, notify }: { id: number; notify: boolean }) => api.post(`/admin/appointments/${id}/complete`, {
+      notify, mood, eliminated, ate_well: ateWell, drank_water: drankWater,
       energy_level: energy, notes: notes || undefined,
     }),
-    onSuccess: () => {
+    onSuccess: (_res, vars) => {
       setCompleting(null);
       resetReport();
       qc.invalidateQueries({ queryKey: [invalidateKey] });
-      Alert.alert('Visit Complete!', 'Report saved and client notified.');
+      Alert.alert('Visit Complete!', vars.notify ? 'Report saved and client notified.' : 'Report saved. Client was not notified.');
     },
     onError: () => Alert.alert('Error', 'Could not complete visit. Make sure you have uploaded at least one photo.'),
   });
@@ -289,12 +289,23 @@ export default function AdminDashboardScreen() {
 
               <TouchableOpacity
                 style={[cm.submitBtn, complete.isPending && { opacity: 0.6 }]}
-                onPress={() => complete.mutate(completing.id)}
+                onPress={() => complete.mutate({ id: completing.id, notify: true })}
                 disabled={complete.isPending}
               >
-                {complete.isPending
+                {complete.isPending && complete.variables?.notify
                   ? <ActivityIndicator color="#fff" />
                   : <Text style={cm.submitText}>Complete & Notify Client</Text>
+                }
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[cm.silentBtn, complete.isPending && { opacity: 0.6 }]}
+                onPress={() => complete.mutate({ id: completing.id, notify: false })}
+                disabled={complete.isPending}
+              >
+                {complete.isPending && complete.variables?.notify === false
+                  ? <ActivityIndicator color="#C9A24D" />
+                  : <Text style={cm.silentText}>🔕 Complete Silently</Text>
                 }
               </TouchableOpacity>
 
@@ -372,6 +383,8 @@ const cm = StyleSheet.create({
   notes:         { borderWidth: 1, borderColor: '#C8BFB6', borderRadius: 10, padding: 12, fontSize: 14, color: '#3B2F2A', backgroundColor: '#fff', height: 80, textAlignVertical: 'top' },
   submitBtn:     { backgroundColor: '#C9A24D', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 24 },
   submitText:    { color: '#fff', fontWeight: '700', fontSize: 16 },
+  silentBtn:     { borderWidth: 1, borderColor: '#C9A24D', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 12 },
+  silentText:    { color: '#C9A24D', fontWeight: '700', fontSize: 16 },
   cancelBtn:     { padding: 16, alignItems: 'center' },
   cancelText:    { color: '#C8BFB6', fontSize: 14 },
 });
