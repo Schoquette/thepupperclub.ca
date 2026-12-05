@@ -314,8 +314,12 @@ h4 { font-family: var(--font-body); font-size: 1.1rem; font-weight: 700; letter-
   inset: 0;
   background: var(--cream);
   z-index: 105;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
+  /* The grouped menu is taller than short phone screens -- scroll rather
+     than clip the top/bottom items. */
+  overflow-y: auto;
+  padding: 100px 0 40px;
 }
 
 .mobile-menu.open {
@@ -338,6 +342,43 @@ h4 { font-family: var(--font-body); font-size: 1.1rem; font-weight: 700; letter-
 
 .mobile-nav-link.active {
   color: var(--gold);
+}
+
+/* Sub-pages (About, Shop) sit under a small section label, indented
+   visually by a gold rule and set smaller than the top-level links. */
+.mobile-nav-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.mobile-nav-group-label {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--espresso);
+  letter-spacing: 0.04em;
+}
+
+.mobile-nav-sublinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.15rem 0 0.15rem 1rem;
+  border-left: 2px solid var(--gold);
+}
+
+.mobile-nav-sublink {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+  line-height: 1.3;
+}
+
+.mobile-nav-sublink.active {
+  opacity: 1;
 }
 
 .mobile-cta {

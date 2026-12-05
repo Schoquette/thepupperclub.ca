@@ -1354,7 +1354,7 @@ export default function AdminCalendarPage() {
                     )}
                   </div>
                   {selected.notes && <p className="text-sm text-taupe bg-cream rounded-lg p-3">{selected.notes}</p>}
-                  <div className="flex items-center justify-between mt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
                     <div>
                       {selected.status !== 'completed' && selected.status !== 'cancelled' && (
                         <button
@@ -1365,7 +1365,7 @@ export default function AdminCalendarPage() {
                         </button>
                       )}
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap justify-end gap-3">
                       {selected.status === 'scheduled' && (
                         isToday ? (
                           <>
@@ -3208,7 +3208,7 @@ function TodaysAppointments({ appointments, onCheckIn, checkInPending, onSelect 
                 </button>
 
                 {/* Right: address + buttons */}
-                <div className="flex-shrink-0 flex items-center gap-2">
+                <div className="flex-shrink-0 flex flex-wrap items-center justify-end gap-2 max-w-[50%] sm:max-w-none">
                   {address && (
                     <span className="text-xs text-taupe max-w-[180px] truncate hidden sm:inline" title={address}>
                       {address}

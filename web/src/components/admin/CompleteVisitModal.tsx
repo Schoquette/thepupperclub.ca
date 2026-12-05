@@ -69,7 +69,7 @@ export function CompleteVisitModal({ appointmentId, open, onClose, onCompleted }
           {completeError && (
             <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{completeError}</p>
           )}
-          <div className="flex items-center justify-between mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
             <Button
               variant="outline"
               onClick={() => {
@@ -79,7 +79,7 @@ export function CompleteVisitModal({ appointmentId, open, onClose, onCompleted }
             >
               Write Report Card
             </Button>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
               <Button variant="outline" onClick={onClose}>Cancel</Button>
               <Button
                 variant="outline"

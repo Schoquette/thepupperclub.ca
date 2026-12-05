@@ -70,7 +70,7 @@ function WalkCard({ appointment, onCompleteVisit }: { appointment: Appointment; 
         </div>
       )}
       {!isDone && (
-        <div className="flex gap-2 mt-1">
+        <div className="flex flex-wrap gap-2 mt-1">
           {!isCheckedIn ? (
             <>
               <Button

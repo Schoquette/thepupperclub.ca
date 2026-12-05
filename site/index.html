@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Allura&family=Playfair+Display+SC:wght@400;700&family=Playfair+Display:wght@400;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <link rel="stylesheet" href="pages.css">
   <!-- Impact affiliate tracking -->
   <script type="text/javascript">(function(i,m,p,a,c,t){c.ire_o=p;c[p]=c[p]||function(){(c[p].a=c[p].a||[]).push(arguments)};t=a.createElement(m);var z=a.getElementsByTagName(m)[0];t.async=1;t.src=i;z.parentNode.insertBefore(t,z)})('https://utt.impactcdn.com/P-A8377322-b5e6-4458-b506-86f2b3e61e9f1.js','script','impactStat',document,window);impactStat('transformLinks');impactStat('trackImpression');</script>
@@ -69,13 +69,23 @@
       <nav class="mobile-nav">
         <a href="/" class="mobile-nav-link active">Home</a>
         <a href="/services" class="mobile-nav-link">Services</a>
-        <a href="/about" class="mobile-nav-link">Who We Are</a>
-        <a href="/safety" class="mobile-nav-link">Safety &amp; Gear</a>
-        <a href="/faq" class="mobile-nav-link">FAQ</a>
+        <div class="mobile-nav-group">
+          <span class="mobile-nav-group-label">About</span>
+          <div class="mobile-nav-sublinks">
+            <a href="/about" class="mobile-nav-link mobile-nav-sublink">Who We Are</a>
+            <a href="/safety" class="mobile-nav-link mobile-nav-sublink">Safety &amp; Gear</a>
+            <a href="/faq" class="mobile-nav-link mobile-nav-sublink">FAQ</a>
+          </div>
+        </div>
         <a href="/community" class="mobile-nav-link">Community<span class="beta-tag">Beta</span></a>
         <a href="/rescue-trips" class="mobile-nav-link">Rescue Trips</a>
-        <a href="/pupper-club-picks" class="mobile-nav-link">Pupper Club Picks</a>
-        <a href="/dobieman" class="mobile-nav-link">Dobieman Raw Food &amp; Treats</a>
+        <div class="mobile-nav-group">
+          <span class="mobile-nav-group-label">Shop</span>
+          <div class="mobile-nav-sublinks">
+            <a href="/pupper-club-picks" class="mobile-nav-link mobile-nav-sublink">Pupper Club Picks</a>
+            <a href="/dobieman" class="mobile-nav-link mobile-nav-sublink">Dobieman Raw Food &amp; Treats</a>
+          </div>
+        </div>
         <a href="/contact" class="mobile-nav-link">Contact</a>
         <a href="/login" class="btn btn-primary mobile-cta">Client Login</a>
       </nav>

@@ -189,7 +189,7 @@ export default function MyCalendarPage() {
 
             {checkInError && <div className="text-sm text-red-600 bg-red-50 rounded-lg p-3">{checkInError}</div>}
 
-            <div className="flex items-center justify-end gap-3 mt-4">
+            <div className="flex flex-wrap items-center justify-end gap-3 mt-4">
               {selected.status === 'scheduled' && (
                 <>
                   <Button variant="outline" loading={checkIn.isPending && checkIn.variables?.notify === false} disabled={checkIn.isPending} onClick={() => checkIn.mutate({ id: selected.id, notify: false })} title="Check in without notifying the client">
@@ -246,7 +246,7 @@ export default function MyCalendarPage() {
             {completeError && (
               <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{completeError}</p>
             )}
-            <div className="flex items-center justify-between mt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -256,7 +256,7 @@ export default function MyCalendarPage() {
               >
                 Write Report Card
               </Button>
-              <div className="flex gap-3">
+              <div className="flex flex-wrap justify-end gap-3">
                 <Button variant="outline" onClick={() => setCompleting(false)}>Cancel</Button>
                 <Button variant="outline" loading={complete.isPending && complete.variables?.notify === false} disabled={complete.isPending} onClick={() => complete.mutate({ id: selected.id, notify: false })} title="Complete without notifying the client">
                   Complete Silently
