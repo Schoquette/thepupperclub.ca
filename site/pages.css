@@ -1565,3 +1565,203 @@
     gap: 2rem;
   }
 }
+
+/* ============================================
+   Pupper Club Picks (Shop)
+   ============================================ */
+.picks-grid {
+  /* Flex rather than grid so a short last row (e.g. 5 collections) is
+     centred instead of hanging off the left edge. */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.75rem;
+}
+
+.pick-card {
+  flex: 0 1 240px;
+  min-width: 0;
+  background: var(--white);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 14px rgba(59, 47, 42, 0.07);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pick-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(59, 47, 42, 0.12);
+}
+
+.section-white .pick-card {
+  border: 1px solid #EDE7E0;
+}
+
+.pick-image {
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: var(--cream);
+  overflow: hidden;
+}
+
+.pick-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.pick-card:hover .pick-image > img {
+  transform: scale(1.04);
+}
+
+.pick-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #E8E0D8;
+}
+
+.pick-image-placeholder img {
+  width: 56px;
+  height: 56px;
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+}
+
+.pick-body {
+  padding: 1.25rem 1.4rem 1.5rem;
+}
+
+.pick-source {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 0.35rem;
+}
+
+.pick-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.3;
+  margin-bottom: 0.5rem;
+}
+
+.pick-title a {
+  color: var(--espresso);
+}
+
+.pick-title a:hover {
+  color: var(--gold);
+}
+
+.pick-desc {
+  font-size: 0.9rem;
+  color: #6b5e58;
+  line-height: 1.7;
+}
+
+.picks-disclosure {
+  margin-top: 2.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #8a7d76;
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  .pick-card {
+    flex-basis: 100%;
+  }
+}
+
+/* Featured partner card (Rocky Mountain Dog) */
+.pick-feature {
+  display: flex;
+  align-items: stretch;
+  max-width: 860px;
+  margin: 0 auto;
+  background: var(--white);
+  border: 1px solid #EDE7E0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 14px rgba(59, 47, 42, 0.07);
+}
+
+.pick-feature-image {
+  flex: 0 0 42%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem;
+  background: var(--cream);
+}
+
+.pick-feature-image img {
+  width: 100%;
+  max-width: 280px;
+  transition: transform 0.3s ease;
+}
+
+.pick-feature:hover .pick-feature-image img {
+  transform: scale(1.04);
+}
+
+.pick-feature-body {
+  flex: 1;
+  padding: 2rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.pick-feature .pick-title {
+  font-size: 1.6rem;
+}
+
+.pick-coupon {
+  margin-top: 1.25rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pick-coupon-label {
+  font-size: 0.85rem;
+  color: #6b5e58;
+}
+
+.pick-coupon-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--espresso);
+  background: #F6EBD0;
+  border: 1.5px dashed var(--gold);
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  user-select: all;
+}
+
+@media (max-width: 700px) {
+  .pick-feature {
+    flex-direction: column;
+  }
+  .pick-feature-image {
+    padding: 2rem;
+  }
+  .pick-feature-body {
+    padding: 1.5rem;
+  }
+}
