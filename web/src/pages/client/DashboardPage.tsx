@@ -134,7 +134,7 @@ export default function ClientDashboardPage() {
           <div>
             <div className="font-semibold text-red-700 text-sm">Outstanding Invoice{unpaidInvoices.length > 1 ? 's' : ''}</div>
             <div className="text-xs text-red-500 mt-0.5">
-              {unpaidInvoices.length} invoice{unpaidInvoices.length > 1 ? 's' : ''} · ${formatMoney(unpaidInvoices.reduce((s: number, i: any) => s + Number(i.total), 0))} total
+              {unpaidInvoices.length} invoice{unpaidInvoices.length > 1 ? 's' : ''} · ${formatMoney(unpaidInvoices.reduce((s: number, i: any) => s + Number(i.balance_due ?? i.total), 0))} due
             </div>
           </div>
           <span className="text-red-600 text-sm font-medium">Pay Now →</span>

@@ -96,7 +96,41 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): JsonResponse
     {
-        return response()->json(['data' => $invoice->load(['user.clientProfile', 'lineItems'])]);
+        $relations = ['user.clientProfile', 'lineItems'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('invoice_payments')) {
+            $relations[] = 'payments';
+        }
+        return response()->json(['data' => $invoice->load($relations)]);
+    }
+
+    public function recordPayment(Request $request, Invoice $invoice): JsonResponse
+    {
+        abort_unless(in_array($invoice->status, ['draft', 'approved', 'sent', 'overdue']), 422, 'Payments can only be recorded on unpaid invoices.');
+
+        $data = $request->validate([
+            'amount'  => 'required|numeric|min:0.01',
+            'method'  => 'nullable|in:e_transfer,cash,cheque,credit_card,other',
+            'note'    => 'nullable|string|max:255',
+            'paid_on' => 'nullable|date',
+        ]);
+        abort_if(round((float) $data['amount'], 2) > $invoice->balance_due, 422, 'Payment is more than the balance due ($' . number_format($invoice->balance_due, 2) . ').');
+
+        $notifyClient = filter_var($request->input('notify_client', true), FILTER_VALIDATE_BOOLEAN);
+        $this->invoiceService->recordPayment($invoice, $data, $request->user()->id, $notifyClient);
+
+        return response()->json(['data' => $invoice->fresh(['user.clientProfile', 'lineItems', 'payments'])]);
+    }
+
+    public function deletePayment(Invoice $invoice, \App\Models\InvoicePayment $payment): JsonResponse
+    {
+        abort_unless($payment->invoice_id === $invoice->id, 404);
+        // Un-paying an invoice would also need to reverse side effects of
+        // markPaid() (pack credits, thank-you message), so it's blocked.
+        abort_if($invoice->status === 'paid', 422, 'This invoice is already paid in full, so its payments can no longer be removed.');
+
+        $this->invoiceService->deletePayment($invoice, $payment);
+
+        return response()->json(['data' => $invoice->fresh(['user.clientProfile', 'lineItems', 'payments'])]);
     }
 
     public function update(Request $request, Invoice $invoice): JsonResponse

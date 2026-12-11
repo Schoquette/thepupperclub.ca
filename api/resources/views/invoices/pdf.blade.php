@@ -294,6 +294,18 @@
           </tr>
         </table>
       </div>
+      @if((float) ($invoice->amount_paid ?? 0) > 0 && $invoice->status !== 'paid')
+      <table>
+        <tr>
+          <td class="t-label">Payments received</td>
+          <td class="t-amount">&minus;${{ number_format((float) $invoice->amount_paid, 2) }}</td>
+        </tr>
+        <tr>
+          <td class="t-label" style="font-weight:bold;color:#3B2F2A">Balance due</td>
+          <td class="t-amount" style="font-weight:bold">${{ number_format($invoice->balance_due, 2) }}</td>
+        </tr>
+      </table>
+      @endif
     </div>
 
     {{-- Payment terms --}}

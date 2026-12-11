@@ -80,7 +80,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
   return (
     <div className="space-y-4">
       <div className="text-center">
-        <div className="text-3xl font-bold text-espresso">${formatMoney(invoice.total)}</div>
+        <div className="text-3xl font-bold text-espresso">${formatMoney(invoice.balance_due ?? invoice.total)}</div>
         <div className="text-taupe text-sm">{invoice.invoice_number}</div>
       </div>
 
@@ -95,7 +95,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button className="w-full" loading={loading} onClick={handlePaySaved}>
-            Pay ${formatMoney(invoice.total)}
+            Pay ${formatMoney(invoice.balance_due ?? invoice.total)}
           </Button>
           <button onClick={() => setUseNewCard(true)} className="text-sm text-gold hover:text-espresso font-medium w-full text-center">
             Use a different card
@@ -108,7 +108,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button className="w-full" loading={loading} onClick={handlePayNew}>
-            Pay ${formatMoney(invoice.total)}
+            Pay ${formatMoney(invoice.balance_due ?? invoice.total)}
           </Button>
           {savedCard && (
             <button onClick={() => setUseNewCard(false)} className="text-sm text-gold hover:text-espresso font-medium w-full text-center">
@@ -356,6 +356,18 @@ export default function ClientInvoiceDetailPage() {
               <span>Total (CAD)</span>
               <span>${formatMoney(invoice.total)}</span>
             </div>
+            {Number(invoice.amount_paid) > 0 && invoice.status !== 'paid' && (
+              <>
+                <div className="flex justify-between py-0.5">
+                  <span className="text-taupe">Payments received</span>
+                  <span className="text-espresso">−${formatMoney(invoice.amount_paid)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-espresso">
+                  <span>Balance due</span>
+                  <span>${formatMoney(invoice.balance_due)}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

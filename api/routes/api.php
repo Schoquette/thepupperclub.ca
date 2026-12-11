@@ -220,6 +220,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/invoices/{invoice}/void',      [Admin\InvoiceController::class, 'void']);
         Route::post('/invoices/{invoice}/add-items',  [Admin\InvoiceController::class, 'addLineItems']);
         Route::post('/invoices/{invoice}/discount',  [Admin\InvoiceController::class, 'applyDiscount']);
+        Route::post('/invoices/{invoice}/payments',  [Admin\InvoiceController::class, 'recordPayment']);
+        Route::delete('/invoices/{invoice}/payments/{payment}', [Admin\InvoiceController::class, 'deletePayment']);
         Route::post('/invoices/{invoice}/approve',   [Admin\InvoiceController::class, 'approve']);
         Route::post('/invoices/{invoice}/send',      [Admin\InvoiceController::class, 'send']);
         Route::post('/invoices/{invoice}/resend',   [Admin\InvoiceController::class, 'resend']);

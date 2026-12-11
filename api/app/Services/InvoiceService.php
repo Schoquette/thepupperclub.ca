@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\InvoiceLineItem;
+use App\Models\InvoicePayment;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Stripe\PaymentIntent;
@@ -27,6 +28,69 @@ class InvoiceService
      * Adds cc_surcharge_rate to invoices tables created before the
      * selectable surcharge rate (2% vs 3.5%) existed.
      */
+    /**
+     * Creates invoice_payments + invoices.amount_paid on first use -- the
+     * shared host has no CLI to run migrations (see the matching migration
+     * 2026_12_11_000000_create_invoice_payments for the same schema).
+     */
+    public function ensurePaymentsSchema(): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('invoice_payments')) {
+            \Illuminate\Support\Facades\Schema::create('invoice_payments', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->id();
+                $table->foreignId('invoice_id')->constrained()->cascadeOnDelete();
+                $table->decimal('amount', 10, 2);
+                $table->string('method', 30)->nullable();
+                $table->string('note', 255)->nullable();
+                $table->date('paid_on');
+                $table->foreignId('recorded_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->timestamps();
+            });
+        }
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('invoices', 'amount_paid')) {
+            \Illuminate\Support\Facades\Schema::table('invoices', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->decimal('amount_paid', 10, 2)->default(0)->after('total');
+            });
+        }
+    }
+
+    /**
+     * Records a partial (or final) payment. Leaves the invoice total and GST
+     * untouched -- it only reduces the balance due. When the balance reaches
+     * zero the invoice is marked paid through the normal markPaid() path.
+     */
+    public function recordPayment(Invoice $invoice, array $data, ?int $recordedBy, bool $notifyClient = true): InvoicePayment
+    {
+        $this->ensurePaymentsSchema();
+
+        $payment = $invoice->payments()->create([
+            'amount'      => round((float) $data['amount'], 2),
+            'method'      => $data['method'] ?? null,
+            'note'        => $data['note'] ?? null,
+            'paid_on'     => $data['paid_on'] ?? now()->toDateString(),
+            'recorded_by' => $recordedBy,
+        ]);
+
+        $this->syncAmountPaid($invoice);
+
+        if ($invoice->fresh()->balance_due <= 0 && $invoice->status !== 'paid') {
+            $this->markPaid($invoice->fresh(), $notifyClient, $payment->paid_on->toDateString());
+        }
+
+        return $payment;
+    }
+
+    public function deletePayment(Invoice $invoice, InvoicePayment $payment): void
+    {
+        $payment->delete();
+        $this->syncAmountPaid($invoice);
+    }
+
+    private function syncAmountPaid(Invoice $invoice): void
+    {
+        $invoice->update(['amount_paid' => round((float) InvoicePayment::where('invoice_id', $invoice->id)->sum('amount'), 2)]);
+    }
+
     private function ensureCcSurchargeRateColumn(): void
     {
         if (!\Illuminate\Support\Facades\Schema::hasColumn('invoices', 'cc_surcharge_rate')) {
@@ -352,8 +416,11 @@ class InvoiceService
     {
         Stripe::setApiKey(config('services.stripe.secret'));
 
-        // If this invoice came from Stripe (subscription), pay via Stripe Invoice API
-        if ($invoice->stripe_invoice_id) {
+        // If this invoice came from Stripe (subscription), pay via Stripe Invoice API.
+        // Skipped once part of it has been paid manually: the Stripe invoice
+        // would charge the full amount, so the balance goes through a
+        // PaymentIntent below instead.
+        if ($invoice->stripe_invoice_id && (float) ($invoice->amount_paid ?? 0) <= 0) {
             $stripeInvoice = \Stripe\Invoice::retrieve($invoice->stripe_invoice_id);
 
             if ($stripeInvoice->status === 'open') {
@@ -375,7 +442,8 @@ class InvoiceService
         $stripeCustomerId = $invoice->user->clientProfile?->stripe_customer_id;
 
         $intent = PaymentIntent::create([
-            'amount'               => (int) ($invoice->total * 100),
+            // Balance due, not total -- partial payments may already be recorded.
+            'amount'               => (int) round($invoice->balance_due * 100),
             'currency'             => 'cad',
             'customer'             => $stripeCustomerId,
             'payment_method'       => $paymentMethodId,
@@ -499,6 +567,7 @@ class InvoiceService
             Invoice::where('status', 'paid')->whereBetween('paid_at', [$monthStart, $monthEnd])
         );
         $outstandingQuery = $applyFilters(Invoice::whereIn('status', ['sent', 'overdue']));
+        $hasAmountPaid = \Illuminate\Support\Facades\Schema::hasColumn('invoices', 'amount_paid');
         $overdueQuery = $applyFilters(Invoice::where('status', 'overdue'));
 
         $buildFilteredQuery = fn () => $applyFilters(Invoice::query())
@@ -507,7 +576,10 @@ class InvoiceService
         return [
             'billed_this_month'    => $billedQuery->sum('total'),
             'collected_this_month' => $collectedQuery->sum('total'),
-            'outstanding'          => $outstandingQuery->sum('total'),
+            // Outstanding = what's still owed, net of partial payments.
+            'outstanding'          => $hasAmountPaid
+                ? (clone $outstandingQuery)->sum('total') - (clone $outstandingQuery)->sum('amount_paid')
+                : $outstandingQuery->sum('total'),
             'overdue_count'        => $overdueQuery->count(),
             'filtered_total'       => $buildFilteredQuery()->sum('total'),
             'filtered_count'       => $buildFilteredQuery()->count(),

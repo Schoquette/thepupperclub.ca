@@ -17,6 +17,7 @@ class Invoice extends Model
         'credit_card_surcharge',
         'tip',
         'total',
+        'amount_paid',
         'due_date',
         'invoice_date',
         'paid_at',
@@ -40,6 +41,7 @@ class Invoice extends Model
             'credit_card_surcharge'  => 'decimal:2',
             'tip'                    => 'decimal:2',
             'total'                  => 'decimal:2',
+            'amount_paid'            => 'decimal:2',
             'due_date'               => 'date',
             'invoice_date'           => 'date',
             'paid_at'                => 'datetime',
@@ -68,5 +70,23 @@ class Invoice extends Model
     public function lineItems(): HasMany
     {
         return $this->hasMany(InvoiceLineItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class)->orderBy('paid_on')->orderBy('id');
+    }
+
+    /** Always serialised so every client (web, mobile, PDF) can show it. */
+    protected $appends = ['balance_due'];
+
+    /**
+     * What's still owed: total minus manually recorded payments. Reads the
+     * raw attribute so it's safe before the amount_paid column exists.
+     */
+    public function getBalanceDueAttribute(): float
+    {
+        $paid = (float) ($this->attributes['amount_paid'] ?? 0);
+        return max(0, round((float) $this->total - $paid, 2));
     }
 }

@@ -73,7 +73,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
   return (
     <div className="space-y-4">
       <div className="text-center">
-        <div className="text-3xl font-bold text-espresso">${formatMoney(invoice.total)}</div>
+        <div className="text-3xl font-bold text-espresso">${formatMoney(invoice.balance_due ?? invoice.total)}</div>
         <div className="text-taupe text-sm">{invoice.invoice_number}</div>
       </div>
 
@@ -88,7 +88,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button className="w-full" loading={loading} onClick={handlePaySaved}>
-            Pay ${formatMoney(invoice.total)}
+            Pay ${formatMoney(invoice.balance_due ?? invoice.total)}
           </Button>
           <button onClick={() => setUseNewCard(true)} className="text-sm text-gold hover:text-espresso font-medium w-full text-center">
             Use a different card
@@ -101,7 +101,7 @@ function PaymentForm({ invoice, onSuccess }: { invoice: any; onSuccess: () => vo
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <Button className="w-full" loading={loading} onClick={handlePayNew}>
-            Pay ${formatMoney(invoice.total)}
+            Pay ${formatMoney(invoice.balance_due ?? invoice.total)}
           </Button>
           {savedCard && (
             <button onClick={() => setUseNewCard(false)} className="text-sm text-gold hover:text-espresso font-medium w-full text-center">
@@ -220,7 +220,10 @@ export default function ClientInvoicesPage() {
                 <div key={inv.id} className="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-xl cursor-pointer hover:bg-red-100/60 transition-colors" onClick={() => navigate(`/client/invoices/${inv.id}`)}>
                   <div>
                     <div className="font-mono text-xs text-taupe">{inv.invoice_number}</div>
-                    <div className="font-bold text-espresso">${formatMoney(inv.total)}</div>
+                    <div className="font-bold text-espresso">${formatMoney(inv.balance_due ?? inv.total)}</div>
+                    {Number(inv.amount_paid) > 0 && (
+                      <div className="text-xs text-taupe">of ${formatMoney(inv.total)} · ${formatMoney(inv.amount_paid)} paid</div>
+                    )}
                     {inv.billing_period_start && inv.billing_period_end && (
                       <div className="text-xs text-taupe mt-0.5">
                         {format(new Date(String(inv.billing_period_start).slice(0, 10) + 'T00:00:00'), 'MMM d')} – {format(new Date(String(inv.billing_period_end).slice(0, 10) + 'T00:00:00'), 'MMM d, yyyy')}

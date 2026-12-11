@@ -99,7 +99,7 @@ export default function ClientInvoicesScreen() {
                       )}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={s.total}>${formatMoney(inv.total ?? 0)}</Text>
+                      <Text style={s.total}>${formatMoney(inv.balance_due ?? inv.total ?? 0)}</Text>
                       <View style={[s.badge, { backgroundColor: STATUS_COLORS[inv.status]?.bg }]}>
                         <Text style={[s.badgeText, { color: STATUS_COLORS[inv.status]?.text }]}>
                           {inv.status}
@@ -188,9 +188,21 @@ export default function ClientInvoicesScreen() {
                 </View>
               )}
               <View style={[md.totalRow, md.grandTotal]}>
-                <Text style={md.grandLabel}>Total Due</Text>
+                <Text style={md.grandLabel}>{Number(selected.amount_paid) > 0 ? 'Total' : 'Total Due'}</Text>
                 <Text style={md.grandVal}>${formatMoney(selected.total)}</Text>
               </View>
+              {Number(selected.amount_paid) > 0 && selected.status !== 'paid' && (
+                <>
+                  <View style={md.totalRow}>
+                    <Text style={md.totalLabel}>Payments received</Text>
+                    <Text style={md.totalVal}>−${formatMoney(selected.amount_paid)}</Text>
+                  </View>
+                  <View style={[md.totalRow, md.grandTotal]}>
+                    <Text style={md.grandLabel}>Balance Due</Text>
+                    <Text style={md.grandVal}>${formatMoney(selected.balance_due)}</Text>
+                  </View>
+                </>
+              )}
 
               <TouchableOpacity
                 style={[md.payBtn, pay.isPending && { opacity: 0.6 }]}
@@ -199,7 +211,7 @@ export default function ClientInvoicesScreen() {
               >
                 {pay.isPending
                   ? <ActivityIndicator color="#fff" />
-                  : <Text style={md.payBtnText}>Pay ${formatMoney(selected.total)}</Text>
+                  : <Text style={md.payBtnText}>Pay ${formatMoney(selected.balance_due ?? selected.total)}</Text>
                 }
               </TouchableOpacity>
 

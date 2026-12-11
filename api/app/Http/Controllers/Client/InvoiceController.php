@@ -37,7 +37,10 @@ class InvoiceController extends Controller
         abort_unless($invoice->user_id === $request->user()->id, 403);
 
         return response()->json([
-            'data' => $invoice->load(['user.clientProfile', 'lineItems']),
+            'data' => $invoice->load(array_merge(
+                ['user.clientProfile', 'lineItems'],
+                \Illuminate\Support\Facades\Schema::hasTable('invoice_payments') ? ['payments'] : []
+            )),
         ]);
     }
 

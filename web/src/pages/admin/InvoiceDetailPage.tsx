@@ -104,6 +104,14 @@ export default function AdminInvoiceDetailPage() {
   const [notifyOnMarkPaid, setNotifyOnMarkPaid] = useState(true);
   const [markPaidDate, setMarkPaidDate] = useState(todayPacific());
 
+  // Record Payment (partial payment) modal state
+  const [paymentModal, setPaymentModal] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentDate, setPaymentDate] = useState(todayPacific());
+  const [paymentMethod, setPaymentMethod] = useState('e_transfer');
+  const [paymentNote, setPaymentNote] = useState('');
+  const [notifyOnFullPayment, setNotifyOnFullPayment] = useState(true);
+
   // Inline paid-date edit (correcting an already-paid invoice)
   const [editingPaidDate, setEditingPaidDate] = useState(false);
   const [paidDateDraft, setPaidDateDraft] = useState('');
@@ -152,7 +160,9 @@ export default function AdminInvoiceDetailPage() {
 
   const buildDefaultMessage = (type: 'resend' | 'reminder') => {
     if (!invoice) return '';
-    const total = `$${formatMoney(invoice.total)}`;
+    // After a partial payment, messages quote what's still owed.
+    const owed = Number(invoice.amount_paid) > 0 ? invoice.balance_due : invoice.total;
+    const total = `$${formatMoney(owed)}`;
     const period = invoice.billing_period_start && invoice.billing_period_end
       ? ` Service period: ${fmtDate(invoice.billing_period_start, 'MMMM d, yyyy')} - ${fmtDate(invoice.billing_period_end, 'MMMM d, yyyy')}.`
       : '';
@@ -179,6 +189,33 @@ export default function AdminInvoiceDetailPage() {
       showToast('Invoice marked as paid.');
     },
     onError: (e: any) => setMutError(e.response?.data?.message || 'Failed to mark as paid.'),
+  });
+
+  const recordPayment = useMutation({
+    mutationFn: () => api.post(`/admin/invoices/${id}/payments`, {
+      amount: Number(paymentAmount),
+      paid_on: paymentDate,
+      method: paymentMethod,
+      note: paymentNote || null,
+      notify_client: notifyOnFullPayment,
+    }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['admin-invoice', id] });
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] });
+      setPaymentModal(false);
+      showToast(res.data?.data?.status === 'paid' ? 'Payment recorded. Invoice is now paid in full.' : 'Payment recorded.');
+    },
+    onError: (e: any) => setMutError(e.response?.data?.message || 'Failed to record payment.'),
+  });
+
+  const deletePayment = useMutation({
+    mutationFn: (paymentId: number) => api.delete(`/admin/invoices/${id}/payments/${paymentId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-invoice', id] });
+      qc.invalidateQueries({ queryKey: ['admin-invoices'] });
+      showToast('Payment removed.');
+    },
+    onError: (e: any) => setMutError(e.response?.data?.message || 'Failed to remove payment.'),
   });
 
   const updatePaidDate = useMutation({
@@ -377,6 +414,59 @@ export default function AdminInvoiceDetailPage() {
         </div>
       </Modal>
 
+      {/* Record Payment (partial payment) modal */}
+      <Modal open={paymentModal} onClose={() => setPaymentModal(false)} title="Record Payment">
+        <div className="space-y-4">
+          <p className="text-sm text-espresso">
+            Balance due on {invoice.invoice_number}: <strong>${formatMoney(invoice.balance_due)}</strong>
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-taupe uppercase tracking-wide mb-1 block">Amount ($)</label>
+              <input type="number" step="0.01" min="0.01" max={invoice.balance_due} className="input"
+                value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-taupe uppercase tracking-wide mb-1 block">Date Received</label>
+              <input type="date" className="input" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-taupe uppercase tracking-wide mb-1 block">Method</label>
+            <select className="input" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+              <option value="e_transfer">E-Transfer</option>
+              <option value="cash">Cash</option>
+              <option value="cheque">Cheque</option>
+              <option value="credit_card">Credit Card</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-taupe uppercase tracking-wide mb-1 block">Note (optional)</label>
+            <input className="input" value={paymentNote} placeholder="e.g. first half via e-transfer"
+              onChange={e => setPaymentNote(e.target.value)} />
+          </div>
+          {Number(paymentAmount) > 0 && Number(paymentAmount) >= Number(invoice.balance_due) - 0.004 && (
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={notifyOnFullPayment} onChange={e => setNotifyOnFullPayment(e.target.checked)} className="accent-espresso" />
+              <span className="text-sm">This pays it off. Notify client (chat message + email receipt)</span>
+            </label>
+          )}
+          {mutError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{mutError}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-cream">
+            <Button variant="outline" size="sm" onClick={() => setPaymentModal(false)}>Cancel</Button>
+            <Button
+              size="sm"
+              loading={recordPayment.isPending}
+              disabled={!paymentDate || !(Number(paymentAmount) > 0) || Number(paymentAmount) > Number(invoice.balance_due) + 0.004}
+              onClick={() => recordPayment.mutate()}
+            >
+              Record Payment
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Mark Paid confirm modal */}
       <Modal open={markPaidModal} onClose={() => setMarkPaidModal(false)} title="Mark Invoice as Paid">
         <div className="space-y-4">
@@ -460,6 +550,18 @@ export default function AdminInvoiceDetailPage() {
               loading={sendInvoice.isPending}
             >
               <Send className="w-3.5 h-3.5 mr-1" /> Send Now
+            </Button>
+          )}
+          {['draft', 'approved', 'sent', 'overdue'].includes(invoice.status) && !editing && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPaymentAmount(''); setPaymentDate(todayPacific()); setPaymentMethod('e_transfer');
+                setPaymentNote(''); setNotifyOnFullPayment(true); setMutError(''); setPaymentModal(true);
+              }}
+            >
+              Record Payment
             </Button>
           )}
           {['draft', 'approved', 'sent', 'overdue'].includes(invoice.status) && !editing && (
@@ -865,6 +967,18 @@ export default function AdminInvoiceDetailPage() {
                   <span>Total (CAD)</span>
                   <span>${formatMoney(invoice.total)}</span>
                 </div>
+                {Number(invoice.amount_paid) > 0 && invoice.status !== 'paid' && (
+                  <>
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-taupe">Payments received</span>
+                      <span className="text-espresso">−${formatMoney(invoice.amount_paid)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-espresso">
+                      <span>Balance due</span>
+                      <span>${formatMoney(invoice.balance_due)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -894,6 +1008,35 @@ export default function AdminInvoiceDetailPage() {
                 ) : (
                   <button onClick={() => setShowDiscount(true)} className="text-sm text-gold hover:text-espresso font-medium">+ Apply Discount</button>
                 )}
+              </div>
+            )}
+
+            {/* Recorded payments */}
+            {(invoice.payments?.length ?? 0) > 0 && (
+              <div className="mb-4 p-4 bg-cream/50 rounded-lg border border-cream text-sm">
+                <div className="text-xs font-semibold text-taupe uppercase tracking-wide mb-2">Payments received</div>
+                <div className="space-y-1.5">
+                  {invoice.payments.map((p: any) => (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-espresso">
+                        {fmtDate(p.paid_on, 'MMM d, yyyy')}
+                        {p.method && <span className="text-taupe"> · {({ e_transfer: 'E-Transfer', cash: 'Cash', cheque: 'Cheque', credit_card: 'Credit Card', other: 'Other' } as Record<string, string>)[p.method] ?? p.method}</span>}
+                        {p.note && <span className="text-taupe"> · {p.note}</span>}
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <span className="font-medium text-espresso">${formatMoney(p.amount)}</span>
+                        {invoice.status !== 'paid' && (
+                          <button
+                            className="text-xs text-red-500 hover:text-red-700"
+                            onClick={() => { if (confirm('Remove this payment?')) deletePayment.mutate(p.id); }}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

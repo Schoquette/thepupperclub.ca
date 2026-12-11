@@ -11,6 +11,10 @@ export interface Invoice {
   credit_card_surcharge: number;
   tip: number;
   total: number;
+  /** Sum of manually recorded (partial) payments. */
+  amount_paid?: number;
+  /** total - amount_paid; what the client still owes. */
+  balance_due?: number;
   due_date: string | null;
   paid_at: string | null;
   stripe_payment_intent_id: string | null;
