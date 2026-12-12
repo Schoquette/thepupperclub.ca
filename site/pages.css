@@ -1771,3 +1771,9 @@
   max-width: 800px;
   margin: 0 auto;
 }
+
+/* Feature cards sitting in a cream section: white image panel so the
+   logo panel still contrasts with the section background. */
+.section-cream .pick-feature-image {
+  background: var(--white);
+}
