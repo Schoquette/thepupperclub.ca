@@ -501,7 +501,84 @@
       .rt-grid { grid-template-columns: 1fr; }
       .rt-modal { padding: 28px 24px 24px; }
     }
+
+    /* ── Trip map ── */
+    .rt-map-wrap {
+      max-width: 1040px;
+      margin: 0 auto 40px;
+    }
+    .rt-map-head {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .rt-map-head h2 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 400;
+      margin-bottom: 0.35rem;
+    }
+    .rt-map-head p {
+      color: #6b5e58;
+      font-size: 0.95rem;
+    }
+    #rt-map {
+      height: 420px;
+      border-radius: 16px;
+      border: 1px solid rgba(200, 191, 182, 0.5);
+      box-shadow: 0 6px 24px rgba(59, 47, 42, 0.08);
+      background: #EFEBE5;
+      z-index: 0;
+    }
+    @media (max-width: 760px) {
+      #rt-map { height: 320px; }
+    }
+    #rt-map .leaflet-tile-pane {
+      filter: grayscale(1) sepia(0.28) brightness(1.06) contrast(0.88);
+    }
+    .rt-pin {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      background: #C9A24D;
+      border: 3px solid #fff;
+      box-shadow: 0 3px 10px rgba(59, 47, 42, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rt-pin span {
+      transform: rotate(45deg);
+      font-size: 15px;
+      line-height: 1;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      font-family: 'Lato', sans-serif;
+    }
+    .rt-pop-country {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #C9A24D;
+    }
+    .rt-pop-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.05rem;
+      color: #3B2F2A;
+      margin: 2px 0 8px;
+    }
+    .rt-pop-link {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #6492D8 !important;
+    }
+    .rt-card.rt-highlight {
+      box-shadow: 0 0 0 3px #C9A24D, 0 14px 34px rgba(59, 47, 42, 0.14);
+    }
+    .rt-card { scroll-margin-top: 110px; }
   </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body>
 
@@ -598,9 +675,16 @@
     <!-- Trips -->
     <section class="rt-trips">
       <div class="container">
+        <div class="rt-map-wrap">
+          <div class="rt-map-head">
+            <h2>Where we&rsquo;re headed</h2>
+            <p>Tap a pin to jump to that trip.</p>
+          </div>
+          <div id="rt-map" role="region" aria-label="Map of rescue trip locations"></div>
+        </div>
         <div class="rt-grid">
 
-          <article class="rt-card">
+          <article class="rt-card" id="trip-costa-rica">
             <div class="rt-banner surf"><span class="country">Costa Rica</span></div>
             <div class="rt-card-body">
               <h3>Surf Camp &amp; Dog Rescue</h3>
@@ -610,7 +694,7 @@
             </div>
           </article>
 
-          <article class="rt-card">
+          <article class="rt-card" id="trip-merida">
             <div class="rt-banner kite"><span class="country">Mérida, Mexico</span></div>
             <div class="rt-card-body">
               <h3>Kitesurfing &amp; Dog Rescue</h3>
@@ -620,7 +704,7 @@
             </div>
           </article>
 
-          <article class="rt-card">
+          <article class="rt-card" id="trip-puebla">
             <div class="rt-banner culture-1"><span class="country">Puebla, Mexico</span></div>
             <div class="rt-card-body">
               <h3>Culture &amp; Dog Rescue</h3>
@@ -630,7 +714,7 @@
             </div>
           </article>
 
-          <article class="rt-card">
+          <article class="rt-card" id="trip-seoul">
             <div class="rt-banner culture-2"><span class="country">Seoul, South Korea</span></div>
             <div class="rt-card-body">
               <h3>Culture, Sightseeing &amp; Dog Rescue</h3>
@@ -799,6 +883,63 @@
     </div>
   </footer>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    // Trip map: one pin per trip card; a pin's popup links down to its card.
+    (function () {
+      var el = document.getElementById('rt-map');
+      if (!el || !window.L) { if (el) el.parentNode.style.display = 'none'; return; }
+      // Seoul is placed at lng-360 so the map spans the Pacific (Mexico to
+      // Korea) instead of the long way round across Europe.
+      var trips = [
+        { id: 'costa-rica', country: 'Costa Rica', title: 'Surf Camp & Dog Rescue', ll: [9.9, -85.5] },
+        { id: 'merida',     country: 'Mérida, Mexico', title: 'Kitesurfing & Dog Rescue', ll: [20.97, -89.62] },
+        { id: 'puebla',     country: 'Puebla, Mexico', title: 'Culture & Dog Rescue', ll: [19.04, -98.21] },
+        { id: 'seoul',      country: 'Seoul, South Korea', title: 'Culture, Sightseeing & Dog Rescue', ll: [37.57, 126.98 - 360] }
+      ];
+      var map = L.map(el, {
+        scrollWheelZoom: false,          // don't hijack page scrolling
+        dragging: !L.Browser.mobile,     // one-finger drag scrolls the page on phones
+        tap: !L.Browser.mobile,
+        worldCopyJump: false,
+        zoomSnap: 0.25
+      });
+      // Standard OSM tiles (free, attribution required), toned down to the
+      // brand palette with a CSS filter on the tile pane (see #rt-map styles).
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 12,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+      var icon = L.divIcon({ className: '', html: '<div class="rt-pin"><span>🐾</span></div>', iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32] });
+      var esc = function (t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; };
+      var markers = trips.map(function (t) {
+        return L.marker(t.ll, { icon: icon, title: t.country, alt: t.country })
+          .addTo(map)
+          .bindPopup('<div class="rt-pop-country">' + esc(t.country) + '</div>' +
+                     '<div class="rt-pop-title">' + esc(t.title) + '</div>' +
+                     '<a class="rt-pop-link" href="#trip-' + t.id + '" data-trip-jump="' + t.id + '">See trip &darr;</a>');
+      });
+      map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [40, 40] });
+
+      // "See trip" scrolls to the card and briefly outlines it. Bound per
+      // popup on open -- Leaflet stops click propagation out of popups, so a
+      // delegated listener on the map container would never see the click.
+      map.on('popupopen', function (e) {
+        var a = e.popup.getElement().querySelector('[data-trip-jump]');
+        if (!a || a.dataset.bound) return;
+        a.dataset.bound = '1';
+        a.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          var card = document.getElementById('trip-' + a.getAttribute('data-trip-jump'));
+          if (!card) return;
+          map.closePopup();
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          card.classList.add('rt-highlight');
+          setTimeout(function () { card.classList.remove('rt-highlight'); }, 2200);
+        });
+      });
+    })();
+  </script>
   <script src="/nav.js"></script>
   <script>
     (function () {
