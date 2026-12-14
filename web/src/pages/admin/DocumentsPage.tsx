@@ -669,17 +669,26 @@ export default function AdminDocumentsPage() {
           </div>
           <div className="space-y-2">
             <label className="block text-sm font-medium text-espresso mb-1">External recipient (no portal account)</label>
+            {/* Visible labels: with placeholders only, an autofilled/typed value hides which box is which. */}
             <Input
-              placeholder="Full name"
+              label="Full name"
+              placeholder="e.g. Sandra Youn"
+              autoComplete="name"
               value={useExternalName}
               onChange={e => { setUseExternalName(e.target.value); if (e.target.value) setUseClientId(''); }}
+              error={useExternalName.includes('@') && !useExternalEmail ? 'This looks like an email address — put it in the Email box below and enter their name here.' : undefined}
             />
             <Input
-              placeholder="Email address"
+              label="Email address"
+              placeholder="name@example.com"
               type="email"
+              autoComplete="email"
               value={useExternalEmail}
               onChange={e => { setUseExternalEmail(e.target.value); if (e.target.value) setUseClientId(''); }}
             />
+            {!useClientId && (useExternalName.trim() !== '') !== (useExternalEmail.trim() !== '') && !(useExternalName.includes('@') && !useExternalEmail) && (
+              <p className="text-xs text-taupe">Enter both a name and an email for an external recipient.</p>
+            )}
           </div>
           {useModal?.fields_count > 0 ? (
             <div className="text-xs text-taupe bg-cream/50 rounded-lg px-3 py-2">
@@ -703,7 +712,7 @@ export default function AdminDocumentsPage() {
             <Button variant="outline" onClick={() => { setUseModal(null); setUseClientId(''); setUseExternalName(''); setUseExternalEmail(''); }}>Cancel</Button>
             <Button
               loading={createFromTemplate.isPending}
-              disabled={!useClientId && !(useExternalName && useExternalEmail)}
+              disabled={!useClientId && !(useExternalName.trim() && useExternalEmail.trim())}
               onClick={() => useModal && createFromTemplate.mutate(useModal.id)}
             >
               Create & Preview
