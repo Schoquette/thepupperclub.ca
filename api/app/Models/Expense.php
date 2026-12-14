@@ -15,6 +15,7 @@ class Expense extends Model
         'gst',
         'pst',
         'tip',
+        'transaction_fee',
         'total',
         'receipt_path',
         'source',
@@ -28,6 +29,7 @@ class Expense extends Model
             'gst'          => 'decimal:2',
             'pst'          => 'decimal:2',
             'tip'          => 'decimal:2',
+            'transaction_fee' => 'decimal:2',
             'total'        => 'decimal:2',
         ];
     }

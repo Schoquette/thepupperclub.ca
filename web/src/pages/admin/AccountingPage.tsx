@@ -18,6 +18,10 @@ const SOURCE_LABEL: Record<string, string> = {
   manual: 'Manual', import: 'Imported', receipt_scan: 'Scanned',
 };
 
+// BC rates. Tip and transaction fees are never taxed here.
+const GST_RATE = 0.05;
+const PST_RATE = 0.07;
+
 interface ExpenseForm {
   expense_date: string;
   item: string;
@@ -27,21 +31,126 @@ interface ExpenseForm {
   gst: string;
   pst: string;
   tip: string;
+  transaction_fee: string;
+  total: string;
+  // Form-only (never sent): which amount the user typed -- the other is
+  // derived -- and whether GST/PST are auto-calculated from the rates.
+  basis: 'subtotal' | 'total';
+  auto_gst: boolean;
+  auto_pst: boolean;
 }
 
 const BLANK_FORM: ExpenseForm = {
   expense_date: '', item: '', vendor: '', category: '', subtotal: '', gst: '', pst: '', tip: '',
+  transaction_fee: '', total: '', basis: 'subtotal', auto_gst: false, auto_pst: false,
 };
 
-function computeTotal(form: ExpenseForm): number {
-  const subtotal = parseFloat(form.subtotal) || 0;
-  const gst = parseFloat(form.gst) || 0;
-  const pst = parseFloat(form.pst) || 0;
-  const tip = parseFloat(form.tip) || 0;
-  return subtotal + gst + pst + tip;
+const num = (v: string) => parseFloat(v) || 0;
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const money = (n: number) => round2(n).toFixed(2);
+
+/**
+ * Re-derives the dependent amounts after any change.
+ * - basis 'subtotal': taxes (if auto) come from the subtotal; total = sum.
+ * - basis 'total': taxes (if auto) are backed out of the total, and the
+ *   subtotal is whatever's left after taxes, tip and fees -- so the pieces
+ *   always add up to exactly the total that was typed, rounding included.
+ */
+function recalc(f: ExpenseForm): ExpenseForm {
+  const tip = num(f.tip);
+  const fee = num(f.transaction_fee);
+
+  if (f.basis === 'total') {
+    if (f.total.trim() === '') {
+      return {
+        ...f, subtotal: '',
+        gst: f.auto_gst ? '' : f.gst,
+        pst: f.auto_pst ? '' : f.pst,
+      };
+    }
+    const total = num(f.total);
+    const manualTax = (f.auto_gst ? 0 : num(f.gst)) + (f.auto_pst ? 0 : num(f.pst));
+    const rate = (f.auto_gst ? GST_RATE : 0) + (f.auto_pst ? PST_RATE : 0);
+    const taxable = (total - tip - fee - manualTax) / (1 + rate);
+    const gst = f.auto_gst ? round2(taxable * GST_RATE) : num(f.gst);
+    const pst = f.auto_pst ? round2(taxable * PST_RATE) : num(f.pst);
+    return {
+      ...f,
+      gst: f.auto_gst ? money(gst) : f.gst,
+      pst: f.auto_pst ? money(pst) : f.pst,
+      subtotal: money(total - tip - fee - gst - pst),
+    };
+  }
+
+  const subtotal = num(f.subtotal);
+  const hasSubtotal = f.subtotal.trim() !== '';
+  const gst = f.auto_gst ? round2(subtotal * GST_RATE) : num(f.gst);
+  const pst = f.auto_pst ? round2(subtotal * PST_RATE) : num(f.pst);
+  const anything = hasSubtotal || !!(f.gst || f.pst || f.tip || f.transaction_fee);
+  return {
+    ...f,
+    gst: f.auto_gst ? (hasSubtotal ? money(gst) : '') : f.gst,
+    pst: f.auto_pst ? (hasSubtotal ? money(pst) : '') : f.pst,
+    total: anything ? money(subtotal + gst + pst + tip + fee) : '',
+  };
+}
+
+/** Builds form state from a saved expense or scan result. */
+function formFromValues(v: any, fallbackCategory: string): ExpenseForm {
+  const str = (x: any) => (x != null && x !== '' ? String(x) : '');
+  const subtotal = str(v.subtotal);
+  const total = str(v.total);
+  // Pre-tick the auto boxes when the saved tax already matches the rate, so
+  // editing the subtotal keeps it in sync; otherwise leave the stored value.
+  const matches = (tax: any, rate: number) =>
+    subtotal !== '' && Number(tax) > 0 && Math.abs(Number(tax) - round2(Number(subtotal) * rate)) < 0.005;
+  const base: ExpenseForm = {
+    expense_date: v.expense_date ? String(v.expense_date).slice(0, 10) : '',
+    item: v.item ?? '',
+    vendor: v.vendor ?? '',
+    category: v.category ?? fallbackCategory,
+    subtotal,
+    gst: str(v.gst),
+    pst: str(v.pst),
+    tip: str(v.tip),
+    transaction_fee: str(v.transaction_fee),
+    total,
+    basis: subtotal === '' && total !== '' ? 'total' : 'subtotal',
+    auto_gst: matches(v.gst, GST_RATE),
+    auto_pst: matches(v.pst, PST_RATE),
+  };
+  return recalc(base);
+}
+
+const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+const RECEIPT_ACCEPT = 'image/*,.heic,.heif,application/pdf,.pdf';
+
+function TaxField({ label, rateLabel, value, auto, onValue, onAuto }: {
+  label: string; rateLabel: string; value: string; auto: boolean;
+  onValue: (v: string) => void; onAuto: (checked: boolean) => void;
+}) {
+  return (
+    <div>
+      <Input
+        label={label}
+        type="number"
+        step="0.01"
+        value={value}
+        readOnly={auto}
+        className={auto ? 'bg-cream/60' : undefined}
+        onChange={e => onValue(e.target.value)}
+      />
+      <label className="mt-1.5 flex items-center gap-1.5 text-xs text-espresso cursor-pointer select-none">
+        <input type="checkbox" checked={auto} onChange={e => onAuto(e.target.checked)} className="accent-gold" />
+        Calculate {rateLabel}
+      </label>
+    </div>
+  );
 }
 
 function ExpenseFields({ form, setForm, categories }: { form: ExpenseForm; setForm: React.Dispatch<React.SetStateAction<ExpenseForm>>; categories: string[] }) {
+  const set = (patch: Partial<ExpenseForm>) => setForm(f => recalc({ ...f, ...patch }));
+
   return (
     <div className="space-y-4">
       <Input
@@ -69,38 +178,58 @@ function ExpenseFields({ form, setForm, categories }: { form: ExpenseForm; setFo
         options={categories.map(c => ({ value: c, label: c }))}
       />
       <Input
-        label="Subtotal"
+        label="Subtotal (before tax)"
         type="number"
         step="0.01"
         value={form.subtotal}
-        onChange={e => setForm(f => ({ ...f, subtotal: e.target.value }))}
+        hint={form.basis === 'total' ? 'Calculated from the total' : undefined}
+        onChange={e => set({ subtotal: e.target.value, basis: 'subtotal' })}
       />
-      <div className="grid grid-cols-3 gap-3">
-        <Input
-          label="GST"
-          type="number"
-          step="0.01"
-          value={form.gst}
-          onChange={e => setForm(f => ({ ...f, gst: e.target.value }))}
+      <div className="grid grid-cols-2 gap-3">
+        <TaxField
+          label="GST" rateLabel="GST (5%)" value={form.gst} auto={form.auto_gst}
+          onValue={v => set({ gst: v })}
+          onAuto={c => set({ auto_gst: c })}
         />
-        <Input
-          label="PST"
-          type="number"
-          step="0.01"
-          value={form.pst}
-          onChange={e => setForm(f => ({ ...f, pst: e.target.value }))}
+        <TaxField
+          label="PST" rateLabel="PST (7%)" value={form.pst} auto={form.auto_pst}
+          onValue={v => set({ pst: v })}
+          onAuto={c => set({ auto_pst: c })}
         />
         <Input
           label="Tip"
           type="number"
           step="0.01"
           value={form.tip}
-          onChange={e => setForm(f => ({ ...f, tip: e.target.value }))}
+          onChange={e => set({ tip: e.target.value })}
+        />
+        <Input
+          label="Transaction Fee"
+          type="number"
+          step="0.01"
+          value={form.transaction_fee}
+          onChange={e => set({ transaction_fee: e.target.value })}
         />
       </div>
-      <div className="flex items-center justify-between bg-cream rounded-lg px-4 py-3">
-        <span className="text-sm font-semibold text-espresso">Total</span>
-        <span className="text-lg font-bold text-espresso">${formatMoney(computeTotal(form))}</span>
+      <div className="bg-cream rounded-lg px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="expense-total" className="text-sm font-semibold text-espresso">Total</label>
+          <div className="flex items-center gap-1">
+            <span className="text-lg font-bold text-espresso">$</span>
+            <input
+              id="expense-total"
+              type="number"
+              step="0.01"
+              value={form.total}
+              placeholder="0.00"
+              onChange={e => set({ total: e.target.value, basis: 'total' })}
+              className="w-32 text-right text-lg font-bold text-espresso bg-white border border-taupe/50 rounded-lg px-2 py-1 focus:ring-1 focus:ring-gold"
+            />
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-taupe">
+          Enter the subtotal or the total, and the other fills in. Tick a tax box to work it out for you.
+        </p>
       </div>
     </div>
   );
@@ -174,16 +303,7 @@ export default function AdminAccountingPage() {
   };
   const openEdit = (exp: any) => {
     setEditing({ id: exp.id });
-    setForm({
-      expense_date: exp.expense_date ? String(exp.expense_date).slice(0, 10) : '',
-      item: exp.item ?? '',
-      vendor: exp.vendor ?? '',
-      category: exp.category ?? 'Other',
-      subtotal: exp.subtotal != null ? String(exp.subtotal) : '',
-      gst: exp.gst != null ? String(exp.gst) : '',
-      pst: exp.pst != null ? String(exp.pst) : '',
-      tip: exp.tip != null ? String(exp.tip) : '',
-    });
+    setForm(formFromValues(exp, 'Other'));
     setReceiptFile(null); setFormSource(undefined); setFormError('');
   };
   const closeForm = () => { setEditing(null); setForm(BLANK_FORM); setReceiptFile(null); setFormSource(undefined); setFormError(''); };
@@ -200,6 +320,7 @@ export default function AdminAccountingPage() {
     if (f.gst) fd.append('gst', f.gst);
     if (f.pst) fd.append('pst', f.pst);
     if (f.tip) fd.append('tip', f.tip);
+    if (f.transaction_fee) fd.append('transaction_fee', f.transaction_fee);
   };
 
   const buildExpenseFormData = () => {
@@ -256,7 +377,9 @@ export default function AdminAccountingPage() {
   const downloadReceipt = async (expenseId: number) => {
     try {
       const response = await api.get(`/admin/accounting/expenses/${expenseId}/receipt`, { responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      // Keep the server's content type so PDFs open in the viewer instead of downloading as an unknown file.
+      const blob: Blob = response.data;
+      const url = window.URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: String(response.headers['content-type'] ?? '') }));
       window.open(url, '_blank');
     } catch {
       alert('Could not load receipt.');
@@ -347,16 +470,7 @@ export default function AdminAccountingPage() {
     },
     onSuccess: (res) => {
       if (res.success) {
-        setScanForm({
-          expense_date: res.data.date ?? '',
-          item: res.data.item ?? '',
-          vendor: res.data.vendor ?? '',
-          category: res.data.category ?? categories[0] ?? '',
-          subtotal: res.data.subtotal != null ? String(res.data.subtotal) : '',
-          gst: res.data.gst != null ? String(res.data.gst) : '',
-          pst: res.data.pst != null ? String(res.data.pst) : '',
-          tip: res.data.tip != null ? String(res.data.tip) : '',
-        });
+        setScanForm(formFromValues({ ...res.data, expense_date: res.data.date }, categories[0] ?? ''));
       } else {
         setScanMessage(res.message);
         setScanForm(BLANK_FORM);
@@ -372,7 +486,7 @@ export default function AdminAccountingPage() {
 
   const onScanFileSelect = (file: File) => {
     setScanFile(file);
-    setScanPreview(URL.createObjectURL(file));
+    setScanPreview(isPdf(file) ? null : URL.createObjectURL(file));
     setScanMessage('');
     extractReceipt.mutate(file);
   };
@@ -575,10 +689,10 @@ export default function AdminAccountingPage() {
         <div className="space-y-4">
           <ExpenseFields form={form} setForm={setForm} categories={categories} />
           <div>
-            <label className="block text-sm font-semibold text-espresso mb-1">Receipt (optional)</label>
+            <label className="block text-sm font-semibold text-espresso mb-1">Receipt (optional) — photo or PDF</label>
             <input
               type="file"
-              accept="image/*"
+              accept={RECEIPT_ACCEPT}
               onChange={e => setReceiptFile(e.target.files?.[0] ?? null)}
               className="text-sm"
             />
@@ -600,7 +714,7 @@ export default function AdminAccountingPage() {
       <Modal open={showImport} onClose={closeImport} title="Import Spreadsheet" size="md">
         <div className="space-y-4">
           <p className="text-sm text-taupe">
-            Upload a CSV or Excel file with columns: date, item, vendor, category, subtotal, gst, pst, tip.
+            Upload a CSV or Excel file with columns: date, item, vendor, category, subtotal, gst, pst, tip, transaction_fee.
             Rows with missing info are still imported — fill in the gaps later from the list.
             Rows with a missing or unrecognized category are auto-categorized based on vendor/item, falling back to "Other" if nothing fits.
           </p>
@@ -716,11 +830,10 @@ export default function AdminAccountingPage() {
         <div className="space-y-4">
           {!scanConfirming ? (
             <>
-              <p className="text-sm text-taupe">Take or upload a photo of a receipt — we'll try to read the details for you to confirm.</p>
+              <p className="text-sm text-taupe">Take or upload a photo of a receipt, or upload a PDF — we'll try to read the details for you to confirm.</p>
               <input
                 type="file"
-                accept="image/*"
-                capture="environment"
+                accept={RECEIPT_ACCEPT}
                 onChange={e => { const file = e.target.files?.[0]; if (file) onScanFileSelect(file); }}
                 className="text-sm block"
               />
@@ -730,6 +843,9 @@ export default function AdminAccountingPage() {
             <>
               {scanPreview && (
                 <img src={scanPreview} alt="Receipt preview" className="max-h-48 rounded-lg mx-auto" />
+              )}
+              {scanFile && !scanPreview && (
+                <p className="text-sm text-espresso bg-cream rounded-lg px-3 py-2">📄 {scanFile.name}</p>
               )}
               {scanMessage && (
                 <p className="text-sm text-taupe bg-cream rounded-lg px-3 py-2">{scanMessage}</p>

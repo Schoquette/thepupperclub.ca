@@ -43,6 +43,7 @@ class ExpenseController extends Controller
                 $table->decimal('gst', 10, 2)->default(0);
                 $table->decimal('pst', 10, 2)->default(0);
                 $table->decimal('tip', 10, 2)->default(0);
+                $table->decimal('transaction_fee', 10, 2)->default(0);
                 $table->decimal('total', 10, 2)->default(0);
                 $table->string('receipt_path')->nullable();
                 $table->string('source')->default('manual');
@@ -52,31 +53,55 @@ class ExpenseController extends Controller
         }
 
         $this->ensureExpensesColumnsNullable();
-        $this->ensureTipColumn();
+        $this->ensureMoneyColumn('tip', 'pst');
+        $this->ensureMoneyColumn('transaction_fee', 'tip');
     }
 
     /**
-     * Adds `tip` to tables created before it existed -- self-healing column
-     * add, same pattern as ReportCardController's report_card_dismissed.
+     * Adds a money column (tip, transaction_fee) to tables created before it
+     * existed -- self-healing column add, same pattern as
+     * ReportCardController's report_card_dismissed.
      */
-    private function ensureTipColumn(): void
+    private function ensureMoneyColumn(string $column, string $after): void
     {
-        if (!Schema::hasColumn('expenses', 'tip')) {
+        if (!Schema::hasColumn('expenses', $column)) {
             try {
-                Schema::table('expenses', function (Blueprint $table) {
-                    $table->decimal('tip', 10, 2)->default(0)->after('pst');
+                Schema::table('expenses', function (Blueprint $table) use ($column, $after) {
+                    $table->decimal($column, 10, 2)->default(0)->after($after);
                 });
             } catch (\Throwable $e) {
                 try {
                     \App\Models\ErrorLog::create([
                         'type'       => 'SchemaHealFailed',
                         'message'    => $e->getMessage(),
-                        'context'    => ['table' => 'expenses', 'column' => 'tip'],
+                        'context'    => ['table' => 'expenses', 'column' => $column],
                         'created_at' => now(),
                     ]);
                 } catch (\Throwable $logError) {}
             }
         }
+    }
+
+    private static function computeTotal(array $data): float
+    {
+        return round(
+            ($data['subtotal'] ?? 0) + ($data['gst'] ?? 0) + ($data['pst'] ?? 0)
+            + ($data['tip'] ?? 0) + ($data['transaction_fee'] ?? 0),
+            2
+        );
+    }
+
+    /**
+     * Receipts can be photos or PDFs. Validated by client extension rather
+     * than `image`/`mimes:` because GoDaddy's fileinfo misidentifies some
+     * formats (HEIC) as application/octet-stream.
+     */
+    private const RECEIPT_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'pdf'];
+
+    private function assertReceiptExtension($file): void
+    {
+        $ext = strtolower($file->getClientOriginalExtension());
+        abort_unless(in_array($ext, self::RECEIPT_EXTENSIONS, true), 422, 'Receipts must be a photo (JPG, PNG, HEIC…) or a PDF.');
     }
 
     /**
@@ -267,7 +292,7 @@ class ExpenseController extends Controller
 
         $data = $this->validateExpense($request);
         $data['category'] = $data['category'] ?? 'Other';
-        $data['total'] = round(($data['subtotal'] ?? 0) + ($data['gst'] ?? 0) + ($data['pst'] ?? 0) + ($data['tip'] ?? 0), 2);
+        $data['total'] = self::computeTotal($data);
         $data['source'] = $request->source === 'receipt_scan' ? 'receipt_scan' : 'manual';
 
         $expense = Expense::create($data);
@@ -285,7 +310,7 @@ class ExpenseController extends Controller
 
         $data = $this->validateExpense($request);
         $data['category'] = $data['category'] ?? 'Other';
-        $data['total'] = round(($data['subtotal'] ?? 0) + ($data['gst'] ?? 0) + ($data['pst'] ?? 0) + ($data['tip'] ?? 0), 2);
+        $data['total'] = self::computeTotal($data);
 
         $expense->update($data);
 
@@ -304,7 +329,7 @@ class ExpenseController extends Controller
     // be filled in later via Edit, rather than being blocked up front.
     private function validateExpense(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'expense_date' => 'nullable|date',
             'item'         => 'nullable|string|max:255',
             'vendor'       => 'nullable|string|max:255',
@@ -313,8 +338,16 @@ class ExpenseController extends Controller
             'gst'          => 'nullable|numeric|min:0',
             'pst'          => 'nullable|numeric|min:0',
             'tip'          => 'nullable|numeric|min:0',
-            'receipt'      => 'nullable|image|max:10240',
+            'transaction_fee' => 'nullable|numeric|min:0',
+            'receipt'      => 'nullable|file|max:10240',
         ]);
+
+        if ($request->hasFile('receipt')) {
+            $this->assertReceiptExtension($request->file('receipt'));
+        }
+        unset($data['receipt']);
+
+        return $data;
     }
 
     public function destroy(Expense $expense): JsonResponse
@@ -348,7 +381,7 @@ class ExpenseController extends Controller
             ->orderBy('expense_date')
             ->get();
 
-        $columns = ['Date', 'Item', 'Vendor', 'Category', 'Subtotal', 'GST', 'PST', 'Tip', 'Total'];
+        $columns = ['Date', 'Item', 'Vendor', 'Category', 'Subtotal', 'GST', 'PST', 'Tip', 'Fees', 'Total'];
 
         $rows = $expenses->map(fn (Expense $e) => [
             $e->expense_date?->format('Y-m-d') ?? '—',
@@ -359,6 +392,7 @@ class ExpenseController extends Controller
             '$' . number_format($e->gst ?? 0, 2),
             '$' . number_format($e->pst ?? 0, 2),
             '$' . number_format($e->tip ?? 0, 2),
+            '$' . number_format($e->transaction_fee ?? 0, 2),
             '$' . number_format($e->total ?? 0, 2),
         ])->toArray();
 
@@ -368,6 +402,7 @@ class ExpenseController extends Controller
             'GST'            => '$' . number_format($expenses->sum('gst'), 2),
             'PST'            => '$' . number_format($expenses->sum('pst'), 2),
             'Tip'            => '$' . number_format($expenses->sum('tip'), 2),
+            'Transaction Fees' => '$' . number_format($expenses->sum('transaction_fee'), 2),
             'Grand Total'    => '$' . number_format($expenses->sum('total'), 2),
         ];
 
@@ -431,8 +466,8 @@ class ExpenseController extends Controller
 
     public function importTemplate(): Response
     {
-        $csv = "date,item,vendor,category,subtotal,gst,pst,tip\n"
-            . "2026-10-01,Poop bags (bulk),Costco,Supplies,45.00,2.25,3.15,0.00\n";
+        $csv = "date,item,vendor,category,subtotal,gst,pst,tip,transaction_fee\n"
+            . "2026-10-01,Poop bags (bulk),Costco,Supplies,45.00,2.25,3.15,0.00,0.00\n";
 
         return response($csv, 200, [
             'Content-Type'        => 'text/csv',
@@ -481,6 +516,7 @@ class ExpenseController extends Controller
             'gst'      => ['gst', 'gst/hst', 'gst amount'],
             'pst'      => ['pst', 'pst amount'],
             'tip'      => ['tip', 'gratuity', 'tip amount'],
+            'transaction_fee' => ['transaction_fee', 'transaction fee', 'transaction fees', 'fee', 'fees', 'processing fee', 'service fee'],
         ];
         $colMap = [];
         foreach ($aliases as $field => $names) {
@@ -542,6 +578,7 @@ class ExpenseController extends Controller
             $gst = $num($get('gst')) ?? 0;
             $pst = $num($get('pst')) ?? 0;
             $tip = $num($get('tip')) ?? 0;
+            $fee = $num($get('transaction_fee')) ?? 0;
 
             if (!$date || !$item || !$vendor || $subtotal === null) {
                 $incomplete++;
@@ -561,7 +598,8 @@ class ExpenseController extends Controller
                 'gst'          => $gst,
                 'pst'          => $pst,
                 'tip'          => $tip,
-                'total'        => round(($subtotal ?? 0) + $gst + $pst + $tip, 2),
+                'transaction_fee' => $fee,
+                'total'        => round(($subtotal ?? 0) + $gst + $pst + $tip + $fee, 2),
                 'source'       => 'import',
                 'created_at'   => now(),
                 'updated_at'   => now(),
@@ -618,11 +656,14 @@ class ExpenseController extends Controller
 
     public function extractReceipt(Request $request): JsonResponse
     {
-        $request->validate(['receipt' => 'required|image|max:10240']);
+        $request->validate(['receipt' => 'required|file|max:10240']);
 
         $file = $request->file('receipt');
+        $this->assertReceiptExtension($file);
         $bytes = file_get_contents($file->getRealPath());
-        $mimeType = $file->getMimeType() ?: 'image/jpeg';
+        $mimeType = strtolower($file->getClientOriginalExtension()) === 'pdf'
+            ? 'application/pdf'
+            : ($file->getMimeType() ?: 'image/jpeg');
 
         $data = $this->receiptExtraction->extract($bytes, $mimeType, $this->categoryNames());
 

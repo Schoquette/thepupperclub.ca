@@ -17,7 +17,7 @@ class ReceiptExtractionService
      * $categories is the business's current category list -- passed in (not
      * hardcoded) since categories are user-managed, not a fixed constant.
      */
-    public function extract(string $imageBytes, string $mimeType, array $categories = []): ?array
+    public function extract(string $fileBytes, string $mimeType, array $categories = []): ?array
     {
         $apiKey = config('services.anthropic.api_key');
         if (!$apiKey) {
@@ -26,7 +26,7 @@ class ReceiptExtractionService
         }
 
         $categoryList = implode(', ', $categories) ?: 'Other';
-        $prompt = "This is a photo of a business expense receipt. Extract the vendor name, transaction date (YYYY-MM-DD), a short item/description of what was purchased, the subtotal before tax, the GST amount, the PST amount, any tip/gratuity amount, and the total, using BC Canadian sales tax conventions (GST and PST are usually printed separately on the receipt). Also pick the single best-fitting category for this expense from exactly this list: {$categoryList}. Respond with ONLY a JSON object with exactly these keys: vendor, date, item, subtotal, gst, pst, tip, total, category. Use null for any field that is illegible or absent (except category, which must always be one of the given options, and tip, which should be 0 if there's no tip line on the receipt). Do not include any other text, explanation, or markdown code fences.";
+        $prompt = "This is a business expense receipt (a photo or a PDF). Extract the vendor name, transaction date (YYYY-MM-DD), a short item/description of what was purchased, the subtotal before tax, the GST amount, the PST amount, any tip/gratuity amount, any transaction/processing/card/service fee, and the total, using BC Canadian sales tax conventions (GST and PST are usually printed separately on the receipt). Also pick the single best-fitting category for this expense from exactly this list: {$categoryList}. Respond with ONLY a JSON object with exactly these keys: vendor, date, item, subtotal, gst, pst, tip, transaction_fee, total, category. Use null for any field that is illegible or absent (except category, which must always be one of the given options, and tip and transaction_fee, which should be 0 if there's no such line on the receipt). Do not include any other text, explanation, or markdown code fences.";
 
         try {
             $client = new \GuzzleHttp\Client(['timeout' => 30]);
@@ -43,11 +43,12 @@ class ReceiptExtractionService
                         'role'    => 'user',
                         'content' => [
                             [
-                                'type'   => 'image',
+                                // PDFs go in as a document block; photos as an image block.
+                                'type'   => $mimeType === 'application/pdf' ? 'document' : 'image',
                                 'source' => [
                                     'type'       => 'base64',
                                     'media_type' => $mimeType,
-                                    'data'       => base64_encode($imageBytes),
+                                    'data'       => base64_encode($fileBytes),
                                 ],
                             ],
                             [
@@ -87,6 +88,7 @@ class ReceiptExtractionService
                 'gst'      => $parsed['gst'] ?? null,
                 'pst'      => $parsed['pst'] ?? null,
                 'tip'      => $parsed['tip'] ?? null,
+                'transaction_fee' => $parsed['transaction_fee'] ?? null,
                 'total'    => $parsed['total'] ?? null,
                 'category' => $category,
             ];
