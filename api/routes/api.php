@@ -287,6 +287,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/accounting/expenses/{expense}', [Admin\ExpenseController::class, 'destroy']);
         Route::get('/accounting/expenses/{expense}/receipt', [Admin\ExpenseController::class, 'serveReceipt']);
         Route::get('/accounting/export',                [Admin\ExpenseController::class, 'export']);
+        Route::get('/accounting/statement',             [Admin\ExpenseController::class, 'statement']);
         Route::get('/accounting/import-template',       [Admin\ExpenseController::class, 'importTemplate']);
         Route::post('/accounting/import',               [Admin\ExpenseController::class, 'import']);
         Route::post('/accounting/receipts/extract',     [Admin\ExpenseController::class, 'extractReceipt']);

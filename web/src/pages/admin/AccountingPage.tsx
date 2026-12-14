@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge';
 import { PageLoader } from '@/components/ui/LoadingSpinner';
 import { formatMoney } from '@/lib/money';
 import { format } from 'date-fns';
+import { FinancialStatementModal } from '@/components/admin/FinancialStatementModal';
 
 const SOURCE_BADGE: Record<string, 'gray' | 'blue' | 'gold'> = {
   manual: 'gray', import: 'blue', receipt_scan: 'gold',
@@ -351,6 +352,7 @@ export default function AdminAccountingPage() {
 
   // ── Export ──────────────────────────────────────────────────────────────
   const [downloading, setDownloading] = useState(false);
+  const [showStatement, setShowStatement] = useState(false);
   const downloadExport = async (fmt: 'csv' | 'pdf') => {
     setDownloading(true);
     try {
@@ -593,6 +595,7 @@ export default function AdminAccountingPage() {
 
         <Button variant="outline" size="sm" loading={downloading} onClick={() => downloadExport('csv')}>Export CSV</Button>
         <Button variant="outline" size="sm" loading={downloading} onClick={() => downloadExport('pdf')}>Export PDF</Button>
+        <Button size="sm" onClick={() => setShowStatement(true)}>Financial Statement</Button>
       </div>
 
       {/* Table */}
@@ -709,6 +712,9 @@ export default function AdminAccountingPage() {
           </div>
         </div>
       </Modal>
+
+      {/* Mounted only while open so it picks up the current month filter each time. */}
+      {showStatement && <FinancialStatementModal open onClose={() => setShowStatement(false)} initialMonth={monthFilter || undefined} />}
 
       {/* Import modal */}
       <Modal open={showImport} onClose={closeImport} title="Import Spreadsheet" size="md">

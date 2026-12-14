@@ -417,6 +417,102 @@ class ExpenseController extends Controller
         return $this->respondPdf('Expenses', $dateRange, $columns, $rows, $summary);
     }
 
+    // ── Financial statement ─────────────────────────────────────────────────
+
+    public function statement(Request $request, \App\Services\FinancialStatementService $statements)
+    {
+        $this->ensureExpensesTable();
+
+        $data = $request->validate([
+            'period' => 'required|in:month,year',
+            'month'  => 'required_if:period,month|nullable|date_format:Y-m',
+            'year'   => 'required_if:period,year|nullable|integer|min:2000|max:2100',
+            'basis'  => 'nullable|in:cash,accrual',
+            'format' => 'nullable|in:json,csv,pdf',
+        ]);
+
+        $s = $statements->build(
+            $data['period'],
+            $data['period'] === 'year' ? (string) $data['year'] : $data['month'],
+            $data['basis'] ?? 'cash',
+        );
+
+        $format = $data['format'] ?? 'json';
+        if ($format === 'json') {
+            return response()->json(['data' => $s]);
+        }
+
+        $slug = $data['period'] === 'year' ? (string) $data['year'] : $data['month'];
+        $filename = "financial_statement_{$slug}";
+
+        if ($format === 'pdf') {
+            return Pdf::loadView('pdfs.financial_statement', ['s' => $s])
+                ->setPaper('letter', 'portrait')
+                ->download("{$filename}.pdf");
+        }
+
+        return response($this->statementCsv($s), 200, [
+            'Content-Type'        => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '.csv"',
+        ]);
+    }
+
+    private function statementCsv(array $s): string
+    {
+        $m = fn ($v) => number_format((float) $v, 2, '.', '');
+        $rows = [];
+        $rows[] = ['The Pupper Club — Financial Statement', $s['label']];
+        $rows[] = ['Basis', $s['basis'] === 'cash' ? 'Cash (payments received)' : 'Accrual (invoiced)'];
+        $rows[] = [];
+        $rows[] = ['INCOME', ''];
+        $rows[] = ['Service revenue', $m($s['income']['services'])];
+        $rows[] = ['Credit card surcharges', $m($s['income']['surcharge'])];
+        $rows[] = ['Tips', $m($s['income']['tips'])];
+        $rows[] = ['Total income', $m($s['income']['total'])];
+        $rows[] = [];
+        $rows[] = ['EXPENSES (excl. GST)', ''];
+        foreach ($s['expenses']['by_category'] as $cat => $amt) {
+            $rows[] = [$cat, $m($amt)];
+        }
+        $rows[] = ['Total expenses', $m($s['expenses']['total'])];
+        $rows[] = [];
+        $rows[] = ['NET INCOME', $m($s['net_income'])];
+        $rows[] = [];
+        $rows[] = ['GST', ''];
+        $rows[] = ['GST collected', $m($s['gst']['collected'])];
+        $rows[] = ['GST paid on expenses (ITCs)', $m($s['gst']['paid'])];
+        $rows[] = ['Net GST owing', $m($s['gst']['net'])];
+
+        if (!empty($s['monthly'])) {
+            $rows[] = [];
+            $rows[] = ['MONTHLY BREAKDOWN'];
+            $rows[] = ['Month', 'Income', 'Expenses', 'Net'];
+            foreach ($s['monthly'] as $r) {
+                $rows[] = [$r['month'], $m($r['income']), $m($r['expenses']), $m($r['net'])];
+            }
+        }
+
+        $rows[] = [];
+        $rows[] = ['INCOME DETAIL'];
+        $rows[] = ['Date', 'Invoice', 'Client', 'Type', 'Services', 'Surcharge', 'Tip', 'GST', 'Amount'];
+        foreach ($s['income_detail'] as $r) {
+            $rows[] = [$r['date'], $r['invoice'], $r['client'], $r['note'], $m($r['services']), $m($r['surcharge']), $m($r['tip']), $m($r['gst']), $m($r['amount'])];
+        }
+
+        $rows[] = [];
+        $rows[] = ['EXPENSE DETAIL'];
+        $rows[] = ['Date', 'Vendor', 'Item', 'Category', 'Amount (excl. GST)', 'GST', 'Total'];
+        foreach ($s['expense_detail'] as $r) {
+            $rows[] = [$r['date'], $r['vendor'], $r['item'], $r['category'], $m($r['amount']), $m($r['gst']), $m($r['total'])];
+        }
+
+        return implode("\n", array_map(
+            // Numbers (incl. negative net income) pass through untouched; only text gets the formula guard.
+            fn ($row) => implode(',', array_map(fn ($v) => '"' . str_replace('"', '""', is_numeric($v) ? (string) $v : $this->csvSafe((string) $v)) . '"', $row)),
+            $rows
+        ));
+    }
+
     /**
      * Prefix a cell value that starts with =, +, -, or @ with a leading
      * apostrophe — otherwise Excel/Sheets treats it as a formula when the
