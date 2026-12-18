@@ -850,6 +850,7 @@ export default function AdminReportCardFormPage() {
             label="Arrival Time"
             type="datetime-local"
             step={900}
+            min="2000-01-01T00:00"
             value={arrivalTime}
             onChange={(e) => setArrivalTime(e.target.value)}
             disabled={locked}
@@ -858,6 +859,7 @@ export default function AdminReportCardFormPage() {
             label="Departure Time"
             type="datetime-local"
             step={900}
+            min="2000-01-01T00:00"
             value={departureTime}
             onChange={(e) => setDepartureTime(e.target.value)}
             disabled={locked}

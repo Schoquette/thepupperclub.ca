@@ -2477,6 +2477,7 @@ export default function AdminCalendarPage() {
               label="Start *"
               type="datetime-local"
               step={900}
+              min="2000-01-01T00:00"
               value={newBlockForm.scheduled_time}
               onChange={e => {
                 const scheduled_time = e.target.value;
@@ -2497,6 +2498,7 @@ export default function AdminCalendarPage() {
               label="End *"
               type="datetime-local"
               step={900}
+              min="2000-01-01T00:00"
               value={newBlockForm.end_time}
               onChange={e => setNewBlockForm(f => ({ ...f, end_time: e.target.value }))}
             />
@@ -2719,6 +2721,7 @@ export default function AdminCalendarPage() {
                 label="Start *"
                 type="datetime-local"
                 step={900}
+                min="2000-01-01T00:00"
                 value={editBlockForm.scheduled_time}
                 onChange={e => {
                   const scheduled_time = e.target.value;
@@ -2737,6 +2740,7 @@ export default function AdminCalendarPage() {
                 label="End *"
                 type="datetime-local"
                 step={900}
+                min="2000-01-01T00:00"
                 value={editBlockForm.end_time}
                 onChange={e => setEditBlockForm((f: any) => ({ ...f, end_time: e.target.value }))}
               />
